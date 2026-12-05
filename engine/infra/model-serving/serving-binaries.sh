@@ -167,16 +167,15 @@ done
 GUFO_EXT_ROOT=${GUFO_EXT_ROOT:-$HOME/.local/share/gufo-ext}
 gufo_extensions() {  # gufo_extensions <image name> <ref@digest> <digest> "<id@ver> ..."
   local name=$1 target=$2 digest=$3 wanted=$4 store="$GUFO_EXT_ROOT/$1" listed e id ver
-  mkdir -p "$store"
   if [ "$(cat "$store/.image-digest" 2>/dev/null)" != "$digest" ]; then
     if [ "$CHECK_ONLY" = 1 ]; then
       echo "[MISSING] gufo extensions for image $name: $store was not built in $digest"; return 1
     fi
-    # Only what `gufo extension install` writes: installed.json, .lock, .staging and one
-    # directory per extension id.
-    rm -rf "$store/installed.json" "$store/.lock" "$store/.staging"
-    for e in $wanted; do rm -rf "${store:?}/${e%@*}"; done
+    # The store holds only what this function and `gufo extension install` wrote, all of it
+    # compiled against the previous image, so it starts again empty.
+    rm -rf "${store:?}"
   fi
+  [ "$CHECK_ONLY" = 1 ] || mkdir -p "$store"
   listed=$(podman run --rm --network host --userns=keep-id:uid=1000,gid=1000 \
              -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" gufo diagnose --section extensions 2>&1)
   for e in $wanted; do
@@ -190,13 +189,14 @@ gufo_extensions() {  # gufo_extensions <image name> <ref@digest> <digest> "<id@v
       -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" \
       gufo extension install "$id@$ver" > "$store/build-$id.log" 2>&1 \
       || { echo "[FAIL] gufo extension $id $ver: install failed – $store/build-$id.log" >&2; return 1; }
-    podman run --rm --userns=keep-id:uid=1000,gid=1000 \
-      -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" gufo diagnose --section extensions 2>&1 \
-      | grep -q -E "^ *$id $ver \(module:" \
+    # Captured first: `podman … | grep -q` can SIGPIPE podman once grep has its match.
+    listed=$(podman run --rm --userns=keep-id:uid=1000,gid=1000 \
+      -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" gufo diagnose --section extensions 2>&1)
+    printf '%s\n' "$listed" | grep -q -E "^ *$id $ver \(module:" \
       || { echo "[FAIL] gufo extension $id $ver built but gufo does not list it" >&2; return 1; }
     echo "[have] gufo extension $id $ver in $name"
   done
-  echo "$digest" > "$store/.image-digest"
+  [ "$CHECK_ONLY" = 1 ] || echo "$digest" > "$store/.image-digest"
 }
 
 if ! registry_read images; then
