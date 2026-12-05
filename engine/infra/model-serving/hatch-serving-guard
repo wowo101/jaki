@@ -358,8 +358,8 @@ shards() {
 }
 
 # A CONTAINER ENTRY IS SIZED FROM THE REGISTRY. Its weight paths are paths inside the container,
-# and what it holds is not what its files weigh: gufo's 104 GiB of Flash-Next holds 84 GiB
-# resident, because the n-gram table is read from disk. So a `podman run` entry is sized by
+# and what it holds is not what its files weigh: gufo holds Flash-Next's 100 GiB EXL3 checkpoint
+# in 81 GiB at ready. So a `podman run` entry is sized by
 # `resident_gib` in the `[models.<key>.serve]` block whose `swap_id` is this entry's
 # HATCH_SWAP_ID, and one with no such key is refused – an unsized container is the load this
 # guard exists to catch.

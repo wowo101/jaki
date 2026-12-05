@@ -57,7 +57,7 @@ ExecStartPre=/bin/mkdir -p %h/.local/state/gufo-cache
 ExecStart=%h/.local/bin/llama-swap --config %h/.config/llama-swap/config.yaml --listen ${HATCH_SERVE_ADDR}
 # A GPU container entry stops through its own cmdStop (`podman stop -t 30`), which the user
 # manager's 10 s default would cut short with SIGKILL, and a `podman run` killed that way leaves
-# its container running in its own libpod scope with 84 GiB held. The longer timeout lets the
+# its container running in its own libpod scope with 81 GiB held. The longer timeout lets the
 # cmdStop finish; the stop-post removes whatever container of the router's is left, from the
 # same list the guard reads. hatch-serving-guard also removes an entry's orphan before a start.
 TimeoutStopSec=45

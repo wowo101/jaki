@@ -1,7 +1,7 @@
 # jaki
 
-**Status: current (2026-10-08).** Everything on this page is deployed and exercised on one
-machine; the chat model moved to the gufo engine on 2026-09-28. Nobody has yet reproduced the
+**Status: current (2026-12-05).** Everything on this page is deployed and exercised on one
+machine; the chat model serves an EXL3 checkpoint on gufo 0.40.0. Nobody has yet reproduced the
 install from scratch on a second one.
 
 *jaki* (say *YAH-kee*) is a local AI server. It runs on one machine you own and serves text,
@@ -31,21 +31,21 @@ expands to *just another KI*, KI being the German for AI. Lowercase, always.
 
 The chat surface lists only `qnext`. A program reaches the other five by naming them.
 
-Measured between 2026-09-10 and 2026-11-02 on the reference machine (chat 2026-11-02):
+Measured between 2026-09-10 and 2026-12-05 on the reference machine (chat 2026-12-05):
 
 | | |
 |---|---|
-| chat, tokens per second | about 50, at every context length measured, to 118k tokens |
-| reading a long prompt | about 1,450 tokens per second at any length |
+| chat, tokens per second | about 60, at every context length measured, to 118k tokens |
+| reading a long prompt | about 1,400 tokens per second at any length |
 | one 768×1024 image | about 30 seconds |
 | speech in or out, a short sentence | under 3 seconds |
-| memory | 89 GiB of the GPU's 124 for the chat model at its 131k window; 115 at the peak with every model busy at once |
-| weights on disk | 120 GiB |
+| memory | 81 GiB of the GPU's 124 for the chat model at its 131k window; at least 11 GiB stays free with every model busy at once |
+| weights on disk | 114 GiB |
 
 ## What you need
 
 - **An AMD Strix Halo machine with 128 GB of unified memory** (the Ryzen AI Max series). jaki is
-  measured on one class of machine at a time, and this is it. The chat model alone holds 89 GiB.
+  measured on one class of machine at a time, and this is it. The chat model alone holds 81 GiB.
 - **Linux with a current kernel.** Kernel 6.18.4 or newer and linux-firmware 20260110 or newer;
   older ones carry a bug on this GPU. Any rolling distribution qualifies. The reference machine
   runs CachyOS; the container images also run on Fedora.
@@ -67,13 +67,13 @@ Measured between 2026-09-10 and 2026-11-02 on the reference machine (chat 2026-1
   --add-subuids 100000-165535 --add-subgids 100000-165535 $USER`. The install checks.
 - **Services that outlive your login:** `loginctl enable-linger $USER`. jaki runs as user
   services and comes up at boot only with this set.
-- **150 GB of free disk:** 129 GB (120 GiB) for the weights and about 13 GB for container
+- **150 GB of free disk:** 122 GB (114 GiB) for the weights and about 15 GB for container
   images, with some room to spare.
 - **An address the machine keeps and your other devices can reach.** Not `127.0.0.1`. A
   Tailscale address is the simplest and is what the reference machine uses: jaki binds it and is
   then reachable from every device on your tailnet and from nothing else. A fixed LAN address
   also works; jaki is then reachable from your LAN, over plain HTTP, and its API checks no key.
-- **Time.** The weights are 120 GiB. On a slow link that is overnight; the fetcher resumes
+- **Time.** The weights are 114 GiB. On a slow link that is overnight; the fetcher resumes
   byte-exact across restarts and reboots, so leaving it alone is fine.
 
 ## Install
@@ -97,10 +97,11 @@ it doubles as the manual install. It:
 2. runs `./hatch install`, the repository's installer. It links four services and one config
    file from the checkout into place and puts its commands in `~/.local/bin`;
 3. fetches the small model's engine, the router and the image server against pinned digests
-   (about 90 MB), and the chat model's engine as a container image pinned by digest (about 2.9
-   GB); then the speech server's image and its three models (about 3 GB), then the chat
+   (about 90 MB), and the chat model's engine as a container image pinned by digest (about 4 GB),
+   and compiles that engine's extension for the chat model's weights, a minute or two on the CPU;
+   then the speech server's image and its three models (about 3 GB), then the chat
    surface's image (about 4 GB);
-4. starts the weights download as a service, 120 GiB, which resumes across restarts and reboots
+4. starts the weights download as a service, 114 GiB, which resumes across restarts and reboots
    and runs again at every boot.
 
 Put `~/.local/bin` on your `PATH` if it is not already; the script says so if it is not. `jaki`
@@ -132,8 +133,9 @@ the services, what is loaded, and where the download is; `jaki stop` stops the s
 ## Check it
 
 `jaki check` runs four checks: every weight file at its exact size, the three binaries and the
-chat model's engine image against their pinned digests, the three speech models in the cache,
-and every deployed command, service and config file by name.
+chat model's engine image against their pinned digests along with the extension compiled for
+that image, the three speech models in the cache, and every deployed command, service and config
+file by name.
 
 Then exercise each modality. `jaki smoke` sends one request to each – chat, the small model,
 an image, speech out and back in – and checks the content of each answer. By hand, with `$JAKI`
@@ -158,10 +160,10 @@ curl -sS $JAKI/v1/audio/transcriptions \
   -F model=deepdml/faster-whisper-large-v3-turbo-ct2 -F file=@/tmp/en.wav
 ```
 
-The first request to each model waits for it to load: 25 to 30 seconds for the chat model when
-its weights are in the page cache, 65 to 95 seconds after a boot, and a few seconds for the
-speech server. After that each model stays loaded, except the image model, which unloads after
-15 idle minutes; the next image then takes about 45 seconds, load included.
+The first request to each model waits for it to load: 60 to 80 seconds for the chat model and a
+few seconds for the speech server. After that each model stays loaded, except the image model,
+which unloads a minute after its last image; the next image then takes about 45 seconds, load
+included.
 
 The chat surface has one model in its picker, a microphone button, a read-aloud button, and file
 uploads that go into the model's context whole.
@@ -179,7 +181,7 @@ jaki serves a few people taking turns, or one agent run with some chat beside it
 
 | model | answers at once | when it is busy |
 |---|---|---|
-| `qnext` | 2, at about 37 tokens a second each (one alone: about 50) | up to 16 more requests wait; further ones are turned away |
+| `qnext` | 2, though two at once finish no sooner than one after the other (one alone: about 60 tokens a second) | up to 16 more requests wait; further ones are turned away |
 | `qwen3.5-4b` | 1 | up to 9 more wait; further ones are turned away |
 | `zimage` | 1, about 30 seconds an image | up to 9 more wait; further ones are turned away |
 | speech models, through `speaches` | not measured | up to 10 at a time, shared by all three; further ones are turned away |
@@ -194,8 +196,8 @@ and 10 for the three speech models together; [`clients.md`](clients.md) lists ev
   people.
 - **Chat.** Each answer in the chat surface is one request to the chat model. A conversation's
   title and tags come from the small model, and follow-up suggestions are off. Two people whose answers generate at the
-  same moment get about 37 tokens a second each; a third person's answer starts when one of
-  them finishes.
+  same moment share the machine's speed, so together they finish no sooner than one after the
+  other; a third person's answer starts when one of them finishes.
 - **Agent runs.** A run with sub-agents fills both places (see [`agents.md`](agents.md)). Chat
   then waits behind the run's requests: in one measured run, short requests waited 40 to 230
   seconds behind long prompts. Run one agent run at a time.
@@ -203,7 +205,7 @@ and 10 for the three speech models together; [`clients.md`](clients.md) lists ev
   from everyone else.
 - **Long conversations.** A conversation the memory cache no longer holds comes back from the
   disk cache in under a second. After an agent harness compacts a conversation, its start has
-  changed, and the whole prompt is read again: about 50 seconds at 60,000 tokens.
+  changed, and the whole prompt is read again: about 45 seconds at 60,000 tokens.
 - **Taking the GPU** with a `--resident stop` lease unloads every model, for everyone, until it
   is released.
 
@@ -232,7 +234,7 @@ file and run `systemctl --user restart open-webui`.
 | the German voice in the browser | `AUDIO_TTS_MODEL` to `speaches-ai/piper-de_DE-thorsten-medium` and `AUDIO_TTS_VOICE` to `de_DE-thorsten-medium` in `engine/infra/model-serving/open-webui.service` | `systemctl --user restart open-webui` |
 | the machine's address | `serve_url` in your machine's toml | `./hatch install`, then `jaki stop` and `jaki start` |
 | a newer small-model engine, router or image server | the row in `[[binaries]]` in `engine/models.toml` | `serving-binaries`, then `./hatch install` (the router config reads the binary's path from what install writes), then `systemctl --user restart llama-swap` |
-| a newer chat-model engine | `digest` and `version` of the row in `[[images]]` in `engine/models.toml` | `serving-binaries`, then `./hatch install` (the router config names the image by the digest install writes), then `systemctl --user restart llama-swap` |
+| a newer chat-model engine, once the extension supports it (the row's note) | `digest` and `version` of the row in `[[images]]` in `engine/models.toml` | `serving-binaries`, then `./hatch install` (the router config names the image by the digest install writes), then `systemctl --user restart llama-swap` |
 | another speech model | `[models.speech].model_ids` in `engine/models.toml` and the `aliases:` list of the `speech` entry in `llama-swap.yaml` | `speaches-models`, then restart `llama-swap` |
 
 The service files and the router config are symlinks into the checkout, so editing the file in
@@ -249,7 +251,7 @@ every edit.
 | `jaki check` says `[STALE]` for a binary | the binary there was not unpacked from the pinned archive; run `serving-binaries` |
 | a request answers `404 no router for requested model` | the id is not an entry or an alias in `llama-swap.yaml` |
 | a model start fails with `upstream command exited prematurely` | a binary, the engine image or a weight file is missing at the path the config names; run `serving-binaries --check` and `download-candidates --check` |
-| the chat model never becomes ready | read its own log (below): `/dev/kfd` missing or not writable, or too little memory for its 89 GiB |
+| the chat model never becomes ready | read its own log (below): `/dev/kfd` missing or not writable, or too little memory for its 81 GiB |
 | the microphone or read-aloud button fails | `jaki check`, then `curl $JAKI/running` for the `speech` entry |
 | the chat surface's port is closed for the first 20 minutes | first-start database build; this is normal |
 | nothing runs after a reboot | `loginctl enable-linger $USER` was not set |
@@ -265,12 +267,12 @@ small model and the image server log to `~/.local/state/llama-swap-logs/`.
 | piece | what it is | upstream |
 |---|---|---|
 | the router | one address in front of every model; starts each on its first request | [llama-swap](https://github.com/mostlygeek/llama-swap) v246 |
-| the chat model's engine | gufo, a HIP engine written for this GPU, in a podman container | [gufo-org/gufo](https://github.com/gufo-org/gufo) 0.28.1 |
+| the chat model's engine | gufo, a HIP engine written for this GPU, in a podman container, with the extension `qwen38_flash_next_exl3` 0.1.3 compiled for it | [gufo-org/gufo](https://github.com/gufo-org/gufo) 0.40.0 |
 | the small model's engine | llama.cpp, in a build tuned for this GPU | [Nathanw1014/strix-halo-llamacpp](https://github.com/Nathanw1014/strix-halo-llamacpp) v0.7.6.1 |
 | the image server | stable-diffusion.cpp, Vulkan build | [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) |
 | the speech server | faster-whisper in, Kokoro and Piper out, on the CPU | [speaches](https://github.com/speaches-ai/speaches) 0.8.3 |
 | the chat surface | Open WebUI, in a podman container | [open-webui](https://github.com/open-webui/open-webui) |
-| the models | Qwen3.8-Flash-Next and Qwen3.5-4B (Unsloth GGUF), Z-Image-Turbo, whisper large-v3-turbo, Kokoro-82M, Piper thorsten | Hugging Face, one row each in `engine/models.toml` |
+| the models | Qwen3.8-Flash-Next (turboderp's EXL3, 4.05 bits per weight, with Unsloth's image projector), Qwen3.5-4B (Unsloth GGUF), Z-Image-Turbo, whisper large-v3-turbo, Kokoro-82M, Piper thorsten | Hugging Face, one row per file in `engine/models.toml` |
 
 Each piece is under its own licence. The fetchers check the binaries and the container image
 against pinned digests and the weights against pinned sizes, and refuse a file that does not

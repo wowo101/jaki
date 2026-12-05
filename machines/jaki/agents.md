@@ -1,7 +1,7 @@
 # Running an agent harness on jaki
 
-**Status: current (2026-10-05).** One harness, Pi 1.0.2, runs on jaki on the reference machine,
-with the settings below. No other harness has been tried. The limits, overrides and errors any
+**Status: current (2026-12-05).** One harness, Pi 1.0.2, runs on jaki on the reference machine,
+with the settings below; the concurrency figures are from 2026-12-05. No other harness has been tried. The limits, overrides and errors any
 client meets are in [`clients.md`](clients.md); read that first.
 
 ## What any harness needs
@@ -95,10 +95,10 @@ children the same system prompt and put what differs in the task.
 
 ## Concurrency and delegation
 
-- **Run at most two agents at once.** Two answer at about 37 tokens a second each, and the
-  engine reads one prompt at a time. In a measured run, two children sharing a system prompt
-  finished 9 % sooner in parallel than one after another, and four finished in about the same
-  time either way.
+- **Run at most two agents at once.** The engine reads one prompt at a time, and two answering
+  at once share its speed. In a measured run, two children sharing a system prompt finished in
+  29.9 s in parallel against 29.1 s one after another, and four in 54.5 s against 54.1 s, so
+  running them at once gains nothing.
 - **Send mechanical work to the small model by name.** Nothing picks a model for you. A sub-task
   that needs no reasoning names `qwen3.5-4b`, which reads about a quarter faster than `qnext`,
   writes at about the same speed, and leaves `qnext`'s two places free.

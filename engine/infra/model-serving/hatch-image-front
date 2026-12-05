@@ -21,6 +21,10 @@ other request is forwarded as it is. Before a generation is forwarded it:
      FLOOR_GIB), waiting up to ADMIT_WAIT_S; otherwise answers 503 with the reason;
   4. forwards the request, one generation at a time.
 
+The image server runs with oom_score_adj 1000, so under memory pressure the kernel kills it
+before anything else on the box; the front then exits and llama-swap starts the entry afresh
+on the next request.
+
 After the generation – answered, failed, or abandoned by a caller that hung up – it removes
 the marker and, in the background, asks the router to load each model it unloaded with a
 one-token request, which is how `gpu-lease` restores a resident. sd-server's async queue
@@ -56,15 +60,17 @@ FORWARD_TIMEOUT_S = 900
 # The endpoints that answer only once the image exists; Open WebUI uses the first.
 GENERATION_PATHS = ("/v1/images/generations", "/v1/images/edits",
                     "/sdapi/v1/txt2img", "/sdapi/v1/img2img")
-# Image admission. What one image adds to GPU memory, measured 2026-09-27 on the gufo resident:
-# 16.7 GiB when sd-server loads its weights for it (89.3 -> 106) and 11.4 once they are loaded
-# (98.7 -> 110.1), plus a floor the box keeps. An image that would take MemAvailable below the
-# floor waits up to ADMIT_WAIT_S for memory, then is answered 503 – a message the caller
-# receives, where a kill takes the resident.
+# Image admission. NEED_* are what an untiled zimage image added on 2026-09-27: 16.7 GiB when
+# sd-server loads its weights for it (89.3 -> 106) and 11.4 once they are loaded (98.7 -> 110.1),
+# plus a floor the box keeps. zimage now decodes tiled and needs less: 10.8 cold and 0.7 warm
+# (2026-11-19).
+# An image that would take MemAvailable below the floor waits up to ADMIT_WAIT_S for memory,
+# then is answered 503 – a message the caller receives, where a kill takes the resident.
 NEED_COLD_GIB = float(os.environ.get("HATCH_IMAGE_NEED_COLD_GIB", "17"))
 NEED_WARM_GIB = float(os.environ.get("HATCH_IMAGE_NEED_WARM_GIB", "11.5"))
 FLOOR_GIB = float(os.environ.get("HATCH_IMAGE_FLOOR_GIB", "4"))
 ADMIT_WAIT_S = int(os.environ.get("HATCH_IMAGE_ADMIT_WAIT_S", "60"))
+OOM_SCORE_ADJ = 1000
 
 
 def log(msg: str) -> None:
@@ -263,8 +269,16 @@ def main() -> int:
     # including one no handler here sees. llama-swap signals only the group leader on an
     # unexpected exit.
     libc = ctypes.CDLL(None, use_errno=True)
-    child = subprocess.Popen(cmd + ["--listen-port", str(Front.child_port)],
-                             preexec_fn=lambda: libc.prctl(1, signal.SIGTERM))
+
+    def in_child() -> None:
+        libc.prctl(1, signal.SIGTERM)
+        # The kernel's first OOM victim (OOM_SCORE_ADJ): an image is the one job on the box a
+        # caller can simply ask for again. Without this, the desktop's browser processes (233)
+        # outrank sd-server (200) and die first while freeing almost nothing (2026-11-19).
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write(str(OOM_SCORE_ADJ))
+
+    child = subprocess.Popen(cmd + ["--listen-port", str(Front.child_port)], preexec_fn=in_child)
     stopping = threading.Event()
 
     def stop(signum, _frame):

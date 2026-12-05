@@ -1,6 +1,6 @@
 # `model-store` – the weights on disk, kept at what `engine/models.toml` declares
 
-**Status: current (2026-11-10).** The `[[weights]]` rows in `engine/models.toml` are the
+**Status: current (2026-12-05).** The `[[weights]]` rows in `engine/models.toml` are the
 manifest: one row per file in the store, with its source, its exact byte size and, where known,
 its digest. `download-candidates.sh` reads that manifest and makes the store match it; it keeps
 no list of its own.
@@ -17,7 +17,7 @@ download-candidates --check    compare the store with the manifest and download 
 
 | `state` | means | fetched? |
 |---|---|---|
-| `serving` | the deployed configuration loads it; these ten files are jaki's weights | yes, if missing |
+| `serving` | the deployed configuration loads it; on a jaki checkout these rows are jaki's weights, 114 GiB | yes, if missing |
 | `archived` | kept on disk and loaded by nothing, so a re-test needs no download | never |
 
 `archived` rows live in a separate file, `engine/models.archive.toml`, beside
@@ -44,7 +44,8 @@ once, so a mismatch means the pin has changed or the file is damaged. It is rena
 upstream file, curl 8.22 returns success having written nothing, and the working file would end
 up under a name nothing loads. Upstream quantisers replace files in place under the same name,
 so a pinned size can stop matching. A row's `revision` fetches from that Hub commit instead of
-`main`; the four qnext shards set it, because `main` serves a different split since 2026-11-04.
+`main`; the rows of qnext's EXL3 checkpoint set it, because its repository keeps each bit width
+on a branch of its own.
 
 **A download that cannot succeed gives up.** A permanent HTTP error leaves nothing to resume,
 and retrying it every 15 s forever would hold the machine's sleep inhibitor forever. The fetcher
@@ -55,7 +56,7 @@ hour.
 
 `sha256` is the file's LFS object id on Hugging Face. It is checked after every fresh download
 for a row that declares one, and on every run only where the row sets `verify_always`.
-Re-reading 100 GiB of weights at every boot would cost minutes of disk reads for files nothing
+Re-reading 130 GiB of weights at every boot would cost minutes of disk reads for files nothing
 can have changed.
 
 One row sets `verify_always`: `flux-ae.safetensors`. It comes from a third-party mirror, and a

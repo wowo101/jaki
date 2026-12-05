@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# download-candidates.sh – hold the box's GGUF store at the state `engine/models.toml` declares.
+# download-candidates.sh – hold the box's weights store at the state `engine/models.toml` declares.
 #
 #   download-candidates               fetch every `serving` file that is missing or short
 #   download-candidates --check    compare the store to the manifest, download nothing
@@ -11,7 +11,7 @@
 #
 # ONLY `state = "serving"` ROWS ARE FETCHED. The `archived` rows are files the box keeps and
 # nothing loads – retired models whose measurements cost GPU sessions. Fetching those on a
-# fresh machine would be 374 GiB of metered uplink for weights no serve line names, and
+# fresh machine would be nearly 600 GiB of metered uplink for weights no serve line names, and
 # re-fetching one after it is deliberately pruned is the failure of 2026-08-06.
 #
 # Runs as a systemd --user service (download-candidates.service) at every boot, so it survives
@@ -30,7 +30,7 @@
 # is this file's own name. Both are the same script.
 set -uo pipefail
 
-# GGUF store = <models>/gguf. MODELS_DIR (shared with other tools) points at <models>, so append
+# The store is <models>/gguf; it holds the EXL3 checkpoint as well as the GGUFs. MODELS_DIR (shared with other tools) points at <models>, so append
 # /gguf – don't use it as the store directly.
 STORE="${MODELS_DIR:-$HOME/.local/share/models}/gguf"
 DL_MAX_RETRIES="${DL_MAX_RETRIES:-20}"
@@ -44,7 +44,7 @@ case "${1:-}" in
   "")       ;;
   --check)  CHECK_ONLY=1 ;;
   # An unrecognised argument must not fall through to apply mode: `--dry-run` reading as
-  # "fetch everything" is 120 GiB over a metered link and a rename of anything short.
+  # "fetch everything" is 130 GiB over a metered link and a rename of anything short.
   *)        echo "usage: $(basename "$0") [--check]" >&2; exit 2 ;;
 esac
 
@@ -63,12 +63,14 @@ ROWS=("${REGISTRY_ROWS[@]}")
 
 # dl REPO REMOTE_PATH BYTES LOCAL_NAME REVISION – curl-resume into <name>.part from that Hub
 # revision, verify the exact size, then move into place. REMOTE_PATH may include a subdirectory
-# (split GGUFs live under their rung's directory); LOCAL_NAME flattens the parts side by side
-# in $STORE, which is what llama.cpp expects when -m points at the 00001-of-000NN part.
+# (split GGUFs live under their rung's directory); LOCAL_NAME is the row's `file`, which flattens
+# GGUF parts side by side in $STORE, as llama.cpp expects when -m points at the 00001-of-000NN
+# part, and keeps a checkpoint's files under its own directory.
 dl() {
   local repo="$1" file="$2" want="$3" name="$4" rev="$5"
   local url="https://huggingface.co/$repo/resolve/$rev/$file"
   local part="$STORE/$name.part" have rc n=0
+  mkdir -p "$(dirname "$STORE/$name")"   # a checkpoint's files sit in its own subdirectory
   if [ -f "$STORE/$name" ]; then
     have=$(stat -c %s "$STORE/$name")
     if [ "$have" = "$want" ]; then echo "[skip] $name complete ($want bytes)"; return 0; fi
@@ -208,7 +210,7 @@ for row in "${ROWS[@]}"; do
 done
 
 # A file in the store that no row declares is not an error, but it is unaccounted-for disk on a
-# machine where the store is 478 GiB. Naming it is how a row that was deleted instead of being
+# machine where the store is about 700 GiB. Naming it is how a row that was deleted instead of being
 # marked `archived` gets noticed.
 while IFS= read -r f; do
   found=0
@@ -222,7 +224,7 @@ while IFS= read -r f; do
 # The `2>/dev/null` guards `ls`, and `cd` needs its own: on a host with no store this
 # scan is the fresh-box verification step in machines/jaki/README.md, and a raw shell
 # error mid-report is the first thing that box prints.
-done < <(cd "$STORE" 2>/dev/null && ls -1 2>/dev/null | grep -v '\.part$')
+done < <(cd "$STORE" 2>/dev/null && find . -type f ! -name '*.part' ! -path './.*' -printf '%P\n' 2>/dev/null | sort)
 
 if [ "$fail" != 0 ]; then
   echo "== FINISHED WITH FAILURES  ($(date -Is)) ==" >&2

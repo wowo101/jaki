@@ -30,7 +30,7 @@ example `192.168.1.20`, or a Tailscale address, which starts with `100.`. No por
 jaki serves on 9090 and the chat surface on 3000. `127.0.0.1` and `localhost` are refused,
 because no other device could reach them.
 
-The install ends by downloading 120 GiB of weights, which can take hours. Once they are in,
+The install ends by downloading 114 GiB of weights, which can take hours. Once they are in,
 `jaki check` and `jaki start` finish the job. The install puts `jaki` in `~/.local/bin`; until
 that is on your PATH, run it as `./jaki` from the checkout. The
 [guide](machines/jaki/README.md) walks through every step.
@@ -42,7 +42,7 @@ waiting for the chat model are answered first come, first served, whoever sent t
 
 | model | job | answers at once | when it is busy |
 |---|---|---|---|
-| `qnext` | chat, drafting, long documents, reading images, agent runs | 2, at about 37 tokens a second each (one alone: about 50) | up to 16 more requests wait; further ones are turned away |
+| `qnext` | chat, drafting, long documents, reading images, agent runs | 2, at about 40 tokens a second each (one alone: about 60) | up to 16 more requests wait; further ones are turned away |
 | `qwen3.5-4b` | short mechanical jobs: tagging, cleaning up a transcript | 1 | up to 9 more wait; further ones are turned away |
 | `zimage` | an image from a written prompt | 1, about 30 seconds an image | up to 9 more wait; further ones are turned away |
 | speech models, through `speaches` | Whisper for transcripts of German or English audio; Kokoro for English speech, Piper for German | not measured | up to 10 at a time, shared by all three; further ones are turned away |
@@ -56,21 +56,23 @@ All numbers are for the main model (Qwen3.8 Flash Next) plus specialised models 
 
 | | |
 |---|---|
-| Response generation | ~50 tokens per second, stable across context lengths |
-| Prompt processing | ~1,450 tokens per second at any length |
+| Response generation | ~57–62 tokens per second, stable across context lengths |
+| Prompt processing | ~1,350–1,470 tokens per second at any length |
 | 768×1024 image | ~30 seconds |
 | Speech in or out (a short sentence) | under 3 seconds |
-| Memory use | 89 GiB of the GPU's 124 for the chat model and its 131k window; 115 at the peak with every model busy at once |
-| Weights on disk | 120 GiB |
+| Memory use | 81 GiB of the GPU's 124 for the chat model and its 131k window; 106 at the peak with every model busy at once |
+| Weights on disk | 114 GiB |
 
 ## Architecture
 
 One router, [llama-swap](https://github.com/mostlygeek/llama-swap), holds the
 address and starts each model on its first request.
 
-* The main model, [Qwen3.8-Flash-Next](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF), runs on
-[gufo](https://github.com/gufo-org/gufo), a HIP engine written for the Strix Halo GPU, in a
-[podman](https://github.com/podman-container-tools/podman) container pinned by digest. 
+* The main model, [Qwen3.8-Flash-Next](https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3) in
+turboderp's 4.05-bit EXL3 quantisation, runs on [gufo](https://github.com/gufo-org/gufo), a HIP engine
+written for the Strix Halo GPU, through its
+[EXL3 extension](https://github.com/gufo-org/qwen38-flash-next-exl3-gufo-extension), in a
+[podman](https://github.com/podman-container-tools/podman) container pinned by digest.
 * A complementary small
 model for delegated and batch tasks, [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), runs on [a llama.cpp build tuned for Strix
 Halo](https://github.com/Nathanw1014/strix-halo-llamacpp), and the image model, [Z-Image-Turbo](https://huggingface.co/leejet/Z-Image-Turbo-GGUF),
@@ -85,7 +87,7 @@ image generates.
 
 **Why several engines.** Every model can be loaded at the same time behind the one address, so a
 chat can listen, speak and draw without unloading the model that answers. That makes memory the
-budget the whole set shares: the chat model takes about 90 of the GPU's 124 GiB. So each model is
+budget the whole set shares: the chat model takes about 81 of the GPU's 124 GiB. So each model is
 picked to fit beside the others, and each engine is picked for the model:
 
 * gufo also serves image, speech and embedding models, at full 16-bit precision. Its image
@@ -96,6 +98,31 @@ picked to fit beside the others, and each engine is picked for the model:
 * The image model's licence allows commercial use.
 
 All components used in jaki are Open Source so you have full transparency about what's happening "behind the scenes" and with your data.
+
+## Versions
+
+Every component and model jaki runs, at the version this snapshot pins. `engine/models.toml` is
+where each is pinned; the export refuses a snapshot whose table names a version the pinned files
+do not.
+
+<!-- versions: begin -->
+| component | version | what it does |
+|---|---|---|
+| [gufo](https://github.com/gufo-org/gufo) | `0.40.0 (37f2000)` | runs the chat model on the GPU |
+| [ROCm](https://github.com/ROCm/ROCm), inside gufo's image | `ROCm 10.1` | the GPU runtime gufo is built on |
+| [gufo's EXL3 extension](https://github.com/gufo-org/qwen38-flash-next-exl3-gufo-extension) | `qwen38_flash_next_exl3@0.1.3` | lets gufo read EXL3 weights |
+| [Qwen3.8-Flash-Next, EXL3 4.05 bpw](https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3) | `55a732e0c4c3d4614bc42b68493bb930d9b02c0a` | the chat model (Hub revision) |
+| [llama-swap](https://github.com/mostlygeek/llama-swap) | `v246` | the router behind the one address |
+| [llama.cpp for Strix Halo](https://github.com/Nathanw1014/strix-halo-llamacpp) | `v0.7.6.1` | runs the small model |
+| [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) | `Qwen3.5-4B-UD-Q4_K_XL` | the small model |
+| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | `master-889-c678dfe` | runs the image model |
+| [Z-Image-Turbo](https://huggingface.co/leejet/Z-Image-Turbo-GGUF) | `z_image_turbo-Q8_0` | the image model |
+| [speaches](https://github.com/speaches-ai/speaches) | `0.8.3-cpu` | serves speech in and out |
+| [faster-whisper large-v3-turbo](https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2) | `faster-whisper-large-v3-turbo-ct2` | speech to text |
+| [Kokoro](https://huggingface.co/speaches-ai/Kokoro-82M-v1.0-ONNX) | `Kokoro-82M-v1.0-ONNX` | English speech |
+| [Piper, Thorsten voice](https://huggingface.co/speaches-ai/piper-de_DE-thorsten-medium) | `de_DE-thorsten-medium` | German speech |
+| [Open WebUI](https://github.com/open-webui/open-webui) | `v0.13.4` | the chat surface |
+<!-- versions: end -->
 
 ## Further documents
 

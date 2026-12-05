@@ -62,9 +62,13 @@ def binaries(reg: dict) -> list[str]:
 
 
 def images(reg: dict) -> list[str]:
-    """name, ref, digest, version, version_cmd – the image fetcher's whole input."""
+    """name, ref, digest, version, version_cmd, extensions – the image fetcher's whole input.
+
+    `extensions` is the row's list of gufo extensions as `<id>@<version>`, space-joined, empty
+    for an image that needs none."""
     return [SEP.join([
         i["name"], i["ref"], i["digest"], i["version"], i["version_cmd"],
+        " ".join(i.get("extensions", [])),
     ]) for i in reg.get("images", [])]
 
 

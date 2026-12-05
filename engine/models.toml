@@ -78,38 +78,40 @@ ceiling_gib = 102                          # practical model+KV ceiling (124 GB 
 
 [models.qnext]
 role     = "resident"
-gguf     = "Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf"   # 4-shard split
+# The EXL3 checkpoint's directory, exl3/<this> in the weights store, whose files are the
+# [[weights]] rows for qnext; models-check finds the serve by this name.
+checkpoint = "flash-next-exl3-4bpw"
 swap_id  = "qnext"                         # its llama-swap model id; how the tier names it
-size_gb  = 111.3
+size_gb  = 107.4
 params   = "125B total / 6B active MoE (10-of-512 routed, expert_ffn_len 640, 48 blocks: 36 Gated DeltaNet + 12 Qwen Sparse Attention) plus a 51B n-gram embedding table"
 purpose  = "Everything interactive: chat, recall, drafting, and reading images; and the transcriber's speaker names and meeting summaries, one request over the whole transcript. The box's only large model, and the only one Open WebUI lists."
-adopted  = """SOLE RESIDENT at reasoning_effort low, SERVED ON GUFO SINCE 2026-09-28: unsloth/Qwen3.8-Flash-Next-GGUF UD-Q4_K_XL (4 shards) + Unsloth's shared MTP Q8_0 head + Unsloth mmproj BF16, in the gufo runtime image pinned in [[images]]. ADOPTED 2026-09-08 on two sealed blind reads and served on llama.cpp until the switch, decided 2026-09-27 on a two-session trial (evaluations/models/reports/gufo/README.md). The llama.cpp serve and its measurements: [retired.qnext_llamacpp] in engine/models.archive.toml."""
+adopted  = """SOLE RESIDENT at reasoning_effort low, SERVED AS EXL3 SINCE 2026-12-05 and on gufo since 2026-09-28: turboderp/Qwen3.8-Flash-Next-exl3 4.05 bpw (h6, ng6), drafting from its own MTP block, through the gufo extension qwen38_flash_next_exl3 0.1.3, + Unsloth mmproj BF16, in the gufo runtime image pinned in [[images]]. The publisher puts its next-token loss at 1.412 against the UD-Q4_K_XL GGUF's 1.417; the GGUF and Unsloth's shared MTP Q8_0 head served until 2026-12-05 and stay in the store as the rollback ([[images]] note). ADOPTED 2026-09-08 on two sealed blind reads and served on llama.cpp until the switch, decided 2026-09-27 on a two-session trial (evaluations/models/reports/gufo/README.md). The llama.cpp serve and its measurements: [retired.qnext_llamacpp] in engine/models.archive.toml."""
 evidence = """Two sealed blind reads, both opened 2026-09-08 after the verdicts were committed at a834385. DRAFTING: ranking P02 > P06 > P03 > P05 > P04 > P01 resolves to N D N N D D – qnext first, its worst passage above ds4's worst two, mean rank 2.67 vs 4.33. ds4 held the escalation rung on drafting alone (recall moved to the 27B on 2026-08-17), so losing it leaves that rung with nothing to escalate to. RUNG: four pairs indistinguishable on the read, so the marker count decides – low scores 16/18 against medium's 14/18 at 24% less wall. The n=1 ladder read preferring medium does not survive n=4. Reports: evaluations/models/reports/qnext-vs-ds4/prose/ and reports/qnext-rung/, each with VERDICT.md; assessment hub reports/qnext/README.md. SPEED on gufo 0.1.1, 2026-09-28, served with the MTP head, n=5 a cell: decode 35.3 tok/s at ~2k, 37.6 at ~13k, 37.4 at ~29k, 33.3 at ~59k, acceptance 0.58-0.67; prefill 1,100-1,220 tok/s at every depth. Against the llama.cpp pin on one evening (2026-09-27): prefill 2.0x, MTP decode +7% at ~2k and +24-38% from ~13k to ~59k, the six-query recall battery 19 min against 28. The llama.cpp speed history: [retired.qnext_llamacpp].speed."""
 regression_cleared = """The retired 27B tier existed largely because the 35B FAILS the Librela known-answer query (answers 2026-05-18 against gold 2026-07-11, reading top-BM25-relevance as most-recent). qnext concludes 2026-07-11 in 9 of 9 runs across qnext-low, qnext-battery and qnext-norare, separates ordering from administering a dose, and surfaces the still-unchecked 2026-08-26 order that no other arm mentions. VERIFIED BY READING THE ANSWERS: both dates appear in every arm's text, so a grep count for the gold date is not the test and would have passed the 35B too."""
-costs    = """THREE accepted. (1) Everyday decode is ~50 tok/s at chat depth on gufo 0.28.1 against the 35B's 58, held to ~59k; prefill is ~1,450 tok/s at every depth. (2) THE GERMAN DEFECT below; on gufo at effort low one of five German answers carried a CJK word (2026-09-27). (3) HEADROOM: gufo's memory is fixed allocation – 84 GiB resident, no page cache to give way first – so with every model loaded and busy at once the box peaked at 110.1 GiB with 4.4 GiB available on 0.1.1, below 8 GiB for 8 s (maxload, 2026-09-28, the 4B left loaded through the image). The delegate's pause per image, image admission and the pressure watcher are the mitigation: engine/infra/model-serving/README.md, *The admission guard*."""
+costs    = """THREE accepted. (1) Everyday decode is ~57-62 tok/s with MTP to ~29k on gufo 0.40.0 as EXL3, about the 35B's 58; prefill is ~1,350-1,470 tok/s at every depth. (2) THE GERMAN DEFECT below; on gufo at effort low one of five German answers carried a CJK word (2026-09-27). (3) HEADROOM: gufo's memory is fixed allocation – 81 GiB at ready as EXL3, no page cache to give way first – so with every model loaded and busy at once the box's low point was 11.1 GiB available (maxload, 2026-12-05). The delegate's pause per image, image admission and the pressure watcher are the mitigation: engine/infra/model-serving/README.md, *The admission guard*."""
 german_defect = """qnext SUBSTITUTES A CHINESE TOKEN FOR A GERMAN CONTENT WORD in 8 of 15 German answers, leaving German morphology around it: `weder 连接et ist` for verbunden, `unserer 语言 greifen` for Sprache, plus 伦理, 命题, 同一 意图, 系统 而非 最近, 每个, 的标准 艺术. A blind read of the same query independently called the German wooden and grammatically wrong on both arms. SCOPE, counted across every answer in evaluations/agent/runs/: qnext German 8/15, qnext English 0/66, EVERY OTHER PORTFOLIO MODEL German 0/78 (35B 0/12, 27B 0/6, ds4 0/9, Laguna 0/14, 122B 0/6). Fires on the apepojken fork too, on a different engine, so it is the model and not the build. ACCEPTED 2026-09-08 as a cost of the pin. THE GOLD-SET SCORER CANNOT SEE IT – it counts marker recurrence, so an answer scores 3/3 while carrying Chinese tokens, which is how this survived an 18-run battery, a flag sweep and an effort ladder. evaluations/agent/README.md MANDATORY PRE-FLIGHT now instructs a scoring session to read one full German answer and count CJK codepoints per candidate; turning that into a scorer assertion is open and unowned."""
-structural = """CANNOT CO-RESIDE WITH ANOTHER LARGE MODEL, which is why the role is sole-resident-or-nothing: 84 GiB resident on gufo of a 124 GiB GTT. No rung changes that much – the engram table is IQ4_NL 26.82 GiB byte-identical in every rung, and gufo reads it from disk rather than holding it. THE BLIND DRAFTING READ SETTLED THE ROLE: qnext took ds4's own axis, which left the swap-in slot with nothing to swap in for. The 4B delegate is KEPT (2026-09-08) for mechanical work – qnext subsumes its vision job, not its throughput job. Small models fit beside it, measured on gufo 2026-09-27: the 4B at ~5 GiB, and zimage at ~11 GiB with a 17 GiB peak for a cold image."""
-changes  = "The one model the box has, and it answers everything: a quick question, a search over your notes, a piece of drafting, and it can look at an image without handing off. A chat answer arrives at roughly 50 tokens a second, close to the 58 of the model it replaced, and it keeps that pace as a conversation gets long. It reads a long prompt about two and a half times as fast as it did on llama.cpp before 2026-09-28, about 1,450 tokens a second, so a search over your notes finishes in a little over half the time. It is the whole box, so no second large model runs beside it, and when the box is at its fullest an image request can be turned away with a message to try again. It writes bad German: expect wooden phrasing, grammatical errors, and now and then a Chinese word where a German one belongs."
+structural = """CANNOT CO-RESIDE WITH ANOTHER LARGE MODEL, which is why the role is sole-resident-or-nothing: 81 GiB at ready as EXL3 (the GGUF: 90) of a 124 GiB GTT. No GGUF rung changes that much – the engram table is IQ4_NL 26.82 GiB byte-identical in every rung, and gufo reads it from disk rather than holding it. THE BLIND DRAFTING READ SETTLED THE ROLE: qnext took ds4's own axis, which left the swap-in slot with nothing to swap in for. The 4B delegate is KEPT (2026-09-08) for mechanical work – qnext subsumes its vision job, not its throughput job. Small models fit beside it, measured on gufo 2026-09-27: the 4B at ~5 GiB, and zimage at ~11 GiB with a 17 GiB peak for a cold image."""
+changes  = "The one model the box has, and it answers everything: a quick question, a search over your notes, a piece of drafting, and it can look at an image without handing off. A chat answer arrives at roughly 55 to 60 tokens a second, as fast as the model it replaced, and it keeps that pace as a conversation gets long. It reads a long prompt about two and a half times as fast as it did on llama.cpp before 2026-09-28, about 1,400 tokens a second, so a search over your notes finishes in a little over half the time. It is the whole box, so no second large model runs beside it, and when the box is at its fullest an image request can be turned away with a message to try again. It writes bad German: expect wooden phrasing, grammatical errors, and now and then a Chinese word where a German one belongs."
 
   [models.qnext.serve]
-  engine   = "gufo 0.28.1 (12effe3) – C++/HIP for gfx1151 on ROCm 10.1, run from the gufo-runtime podman image pinned by digest in [[images]]. SERVES SINCE 2026-11-02, on gufo since 2026-09-28. GATES ON THAT DIGEST, 2026-11-02, evaluations/models/gufo-candidate.sh TAG 0281, outputs in ~/.local/share/box-model-eval/gufo-0281-*/: the plain control 9/9; vision 6/6 gold labels; chat cache PASS replayed both with and without reasoning_content; soak 40/40 with tool calls 5/5 and 0 CJK codepoints in five German answers; the five failed sub-agent captures of 2026-11-02 replayed 3x, every subagent call carrying its task (0.7.0: 2 of 11); maxload PASS at 2 sessions, 131k and a 4 GiB RAM cache on the rerun (gufo-0281-max4b), peak 112.3 GiB, lowest MemAvailable 0.2 GiB, under 1 GiB for 17 s, no kill. SPEED AGAINST 0.7.0 IN THE SAME SESSION: greedy MTP ladder prefill 1,281-1,476 tok/s against 1,077-1,151 and decode 38-51 against 34-38 to ~59k; sampled production-shape children decode 50-58 tok/s alone against 36-38, four at once finish in 57.5 s against 91. The 0.7.0 digest stays on the box as the rollback. WHY GUFO: prefill 2.0x the llama.cpp pin at the 2026-09-27 switch, and open source (MIT). UPSTREAM PACE: two maintainers, a release most days; 0.29.0 moves models to a new extension API. Move by digest and deliberately, and stack-watch reports each release. OPEN RISKS: #753 (a request silent for ~2 h at our shape; --stall-timeout-ms 60000 exits 75 when generation makes no progress), #921 (prefill KV growth is not charged against host RAM), #595 (zero-token HTTP 200 under load, closed unreproduced), so every check asserts on content."
-  flags    = ["--context 131072", "--sessions 2", "--cache-ram-bytes 4294967296", "--max-pending-per-client 16", "--max-connections 24", "--cache-disk /cache", "--stall-timeout-ms 60000"]
+  engine   = "gufo 0.40.0 (37f2000) with the extension qwen38_flash_next_exl3 0.1.3 – C++/HIP for gfx1151 on ROCm 10.1, run from the gufo-runtime podman image pinned by digest in [[images]], the extension compiled into the store the router mounts. SERVES SINCE 2026-12-05, on gufo since 2026-09-28. GATES ON THAT DIGEST, 2026-12-05 (WORK/model-serving.md, 2026-12-05 (session) entry; outputs in ~/.local/share/box-model-eval/gufo-0400-x-*/): plain control 9/9; vision 6/6 gold labels; chat cache PASS both ways; soak 40/40 with tool calls 5/5 and 0 CJK codepoints in five German answers; the recall battery 6/6 ran; maxload PASS at 2 sessions, 131k and a 4 GiB RAM cache, lowest MemAvailable 11.1 GiB. MTP ladder decode 50-69 tok/s from ~2k to ~29k against ~48 for the 0.28.1 GGUF on the same box; prefill 1,353-1,472 tok/s. THE STALL TIMEOUT IS 180 s. gufo's watchdog counts work units started, and under maxload (two ~118k-token prefills beside an image) one unit ran past 60 s on both EXL3 and the GGUF, which then exited 75 though nothing hung; at 180 s and at 300 s the same load passed with every request answered (2026-12-05, gufo-0400-x-max4-stall180 and -stall300), so 180 s ends a real hang 3 min in and has cleared the worst case once. WHY GUFO: prefill 2.0x the llama.cpp pin at the 2026-09-27 switch, and open source (MIT). UPSTREAM PACE: two maintainers, a release every few days; the EXL3 extension holds this digest until it follows gufo #1628 ([[images]] note). OPEN RISKS: #921 (prefill KV growth is not charged against host RAM), #595 (zero-token HTTP 200 under load, closed unreproduced), so every check asserts on content."
+  flags    = ["--context 131072", "--sessions 2", "--cache-ram-bytes 4294967296", "--max-pending-per-client 16", "--max-connections 24", "--cache-disk /cache", "--stall-timeout-ms 180000"]
   admission = "THE ROUTER ADMITS 18 IN FLIGHT AND GUFO TAKES 24 CONNECTIONS (2026-10-05). llama-swap v246 lets 10 requests be in flight per model by default and answers 429 past it (a throwaway v246 router: 14 at once, 10 x 200 and 4 x 429), so gufo's 2 sessions plus 16 queued were never reached; concurrencyLimit 18 on the router entry meets them. gufo answers 503 past --max-connections, default 16, so it is raised to 24 for the 18 requests plus the router's readiness polls and idle keep-alive connections. gufo keys its per-client queue by the socket peer, which is always the router, so the queue is first come, first served across every caller (src/cli/serve/http_server.cpp, v0.7.0); the router does send X-Forwarded-For."
-  draft    = ["--speculative mtp", "--mtp-model mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"]
+  draft    = ["--speculative mtp"]
   sampling = { temp = 1.0, top_p = 0.95, top_k = 20, min_p = 0.0, presence_penalty = 0.0, repeat_penalty = 1.0 }
   # What hatch-serving-guard sizes a container entry by, in GiB, against MemAvailable: its weight
-  # paths are container paths, and gufo holds less than its files weigh. On gufo 0.28.1, 2026-11-02,
-  # in production shape (MTP head and projector loaded, 2 sessions, --context 131072): 89.9 GiB of
-  # GTT plus 2.4 GiB of host anonymous memory (RssAnon), which 0.7.0 did not hold. Each session
-  # past the first adds ~1.85 GiB (0.7.0, 2026-10-04).
-  resident_gib = 93
+  # paths are container paths, and gufo holds less than its files weigh. On gufo 0.40.0 as EXL3,
+  # 2026-12-05, in production shape (projector loaded, 2 sessions, --context 131072): 79.4-81.3 GiB
+  # of GTT at ready plus a 4.2 GiB host RSS at load. Each session past the first adds ~1.85 GiB
+  # (0.7.0, 2026-10-04).
+  resident_gib = 85
   # A KEY, not a sentence, because models-check.py reads it (off the running --reasoning-effort
   # flag). Values: xhigh | medium | low.
   reasoning_effort = "low"
   effort   = "reasoning_effort = low, PINNED, and set SERVER-SIDE with gufo's --reasoning-effort. Adopted 2026-09-08 on the sealed rung packet: all four pairs read indistinguishable, so the marker count decided – 16/18 against medium's 14/18, at 24% less wall. The knob reads low, medium and xhigh, and a request may set it per call (2026-10-05, engine/infra/model-serving/client-contract-probe.py); minimal reads as low, high and max as xhigh, none as no effort sentence. Pi sends one whenever its model entry says reasoning: true – medium unless defaultThinkingLevel says otherwise. Thinking-off is a different switch. It is prompt injection in the chat template: low prepends a sentence, medium prepends nothing."
-  note     = "THE DRAFT HEAD IS UNSLOTH'S SHARED Q8_0, the one gufo's adaptive drafter is measured against; the archived mtp-Qwen-Qwen3.8-Flash-Next-Q8_0.gguf in the store is a different head. Flash-Next runs on gufo's component cache, which logs a disk write as `schema=component-cache-v1 event=published payload_bytes=` and ignores `--cache-disk-staging-bytes`; the 4 GiB RAM cache refused 49 captures over the 2026-11-02 gates (`capture_refused`). gufo's /health is liveness only, so the router waits on /ready. Load: ready in 25-30 s when its weights are in page cache and 65-95 s otherwise (gufo 0.1.1, 2026-09-28; the router's 19:45 start logged 66 s, 45 s of it fingerprinting the weights)."
-  cache    = "A CHAT REUSES ITS WHOLE HISTORY FROM CACHE on 0.28.1, whether the client replays earlier answers with their reasoning_content (Pi) or without (a plain chat client): evaluations/models/chat-cache-probe.py, five turns on a ~4.9k-token first message, PASS both ways on 2026-11-02 (lowest reuse 4,920 of 4,925 tokens replayed without reasoning; 0.7.0 passed the same on 2026-10-04). 0.1.1 reused only the first message when reasoning was not replayed, which is why open-webui.service marks its connection as a llama.cpp provider; that setting stays and costs nothing. Sibling requests that share a prefix – sub-agents with one system prompt – read it from cache: the concurrency probe's later children read 2,048-3,358 tokens from cache."
-  sessions = """TWO SESSIONS, so two requests decode at once – parallel research sub-agents, or a chat beside an agent (WORK/research-agents.md). ON 0.28.1 (2026-11-02, same session as 0.7.0, gufo-candidate.sh concurrency stage, sampled): a child alone decodes at 50-58 tok/s, two at once at 34-40 each, and decode batches the two sessions; two children finish 9 % sooner at once than one after another (27.9 s against 30.6) and four take the same either way (57.5 s against 56.2), against 0.7.0's 91 s at once. Measured 2026-10-04 on 0.7.0 with evaluations/models/gufo-concurrency-probe.py, four children sharing a ~3.3k-token system prompt, each with its own ~10k-token task: 78.5 s at 1 session, 68.7 s at 2 (-12%), 62.8 s at 4 (-20%). The gain is small because gufo prefills one request at a time and these children are mostly prefill; while two decode at once each runs at ~26 tok/s against ~38 alone. Siblings read the shared system prompt from cache. FOUR SESSIONS FAIL MAXLOAD: peak 114.7 GiB, 12.6 GiB swapped, the OOM killer took gufo. --cache-ram-bytes IS SET because the automatic budget is half of free RAM at start, up to 32 GiB, and it grew MemAvailable down from 34 to 18 GiB over one ladder (gufo #387). --max-pending-per-client 16 because every consumer on this box reaches gufo from loopback, which gufo counts as one client and refuses past 4 queued requests with HTTP 429. Changing --sessions invalidates the disk cache. THE WINDOW IS 131,072 SINCE 2026-10-05, at two sessions and the 4 GiB RAM cache: maxload PASS three times (gufo-trial.sh CONTEXT=131072 SESSIONS=2, outputs in ~/.local/share/box-model-eval/gufo-131k-20261005{,b,c}/), one ~118k-token request on each session beside the 4B, a qmd search and an image: peak GTT 110.8-114.6 GiB, lowest MemAvailable 1.1-1.7 GiB (below 3 GiB for 26 s in the first), 3.2-3.9 GiB swap, no kill. Only the third run's decode round met decode with its image, as its own check confirms (both sessions decoding from 104 s before the image to 60 s after); decode under the image ran ~20 tok/s. Production cannot reach that low point the same way: maxload sends its image straight to sd-server, while the image front pauses the 4B and admits an image only with 11.5-17 GiB plus a 4 GiB floor free. One request at 117,790 tokens alone: prefill 1,145 tok/s, decode 37.7 tok/s; two at once under that load, prefill 718-919 and decode 25-26 each. A snapshot at ~118k is 3.35 GB, so one conversation that deep fills most of the RAM cache. A ladder at 1 session with an explicit 8 GiB cache, minutes after a cold boot, read single repeats as low as 550 tok/s prefill and 24 tok/s decode at ~2k, ~8k and ~29k; the 4 GiB and automatic runs that followed were steady, and the cause is not isolated."""
+  note     = "THE DRAFT HEAD IS THE CHECKPOINT'S OWN MTP BLOCK, so `--speculative mtp` takes no --mtp-model; acceptance ran 0.59-0.72 on the 2026-12-05 ladder. DFlash2, gufo's recommended drafter for Flash-Next, is refused for this checkpoint because its embedding and output head are not Q8_0 (extension issue #10). Flash-Next runs on gufo's component cache, which logs a disk write as `schema=component-cache-v1 event=published payload_bytes=` and ignores `--cache-disk-staging-bytes`. gufo's /health is liveness only, so the router waits on /ready. Load: ready in 60-80 s from cold (2026-12-05)."
+  cache    = "A CHAT REUSES ITS WHOLE HISTORY FROM CACHE on 0.40.0 as EXL3, whether the client replays earlier answers with their reasoning_content (Pi) or without (a plain chat client): evaluations/models/chat-cache-probe.py, five turns on a ~4.9k-token first message, PASS both ways on 2026-12-05 (lowest reuse 4,912 of 4,919 tokens replayed without reasoning). 0.1.1 reused only the first message when reasoning was not replayed, which is why open-webui.service marks its connection as a llama.cpp provider; that setting stays and costs nothing. Sibling requests that share a prefix – sub-agents with one system prompt – read it from cache: the concurrency probe's later children read 2,048-3,358 tokens from cache."
+  sessions = """TWO SESSIONS, so two requests decode at once – parallel research sub-agents, or a chat beside an agent (WORK/research-agents.md). ON 0.40.0 AS EXL3 (2026-12-05, concurrency stage): two children finish in 29.9 s at once against 29.1 one after another (26.8 against 27.5 generated tok/s overall), four in 54.5 s against 54.1, so running them at once gains nothing; 0.35.0's GGUF made 28.8 and 32.0 tok/s. ON 0.28.1 (2026-11-02, same session as 0.7.0, gufo-candidate.sh concurrency stage, sampled): a child alone decodes at 50-58 tok/s, two at once at 34-40 each, and decode batches the two sessions; two children finish 9 % sooner at once than one after another (27.9 s against 30.6) and four take the same either way (57.5 s against 56.2), against 0.7.0's 91 s at once. Measured 2026-10-04 on 0.7.0 with evaluations/models/gufo-concurrency-probe.py, four children sharing a ~3.3k-token system prompt, each with its own ~10k-token task: 78.5 s at 1 session, 68.7 s at 2 (-12%), 62.8 s at 4 (-20%). The gain is small because gufo prefills one request at a time and these children are mostly prefill; while two decode at once each runs at ~26 tok/s against ~38 alone. Siblings read the shared system prompt from cache. FOUR SESSIONS FAIL MAXLOAD: peak 114.7 GiB, 12.6 GiB swapped, the OOM killer took gufo. --cache-ram-bytes IS SET because the automatic budget is half of free RAM at start, up to 32 GiB, and it grew MemAvailable down from 34 to 18 GiB over one ladder (gufo #387). --max-pending-per-client 16 because every consumer on this box reaches gufo from loopback, which gufo counts as one client and refuses past 4 queued requests with HTTP 429. Changing --sessions invalidates the disk cache. THE WINDOW IS 131,072 SINCE 2026-10-05, at two sessions and the 4 GiB RAM cache: maxload PASS three times (gufo-trial.sh CONTEXT=131072 SESSIONS=2, outputs in ~/.local/share/box-model-eval/gufo-131k-20261005{,b,c}/), one ~118k-token request on each session beside the 4B, a qmd search and an image: peak GTT 110.8-114.6 GiB, lowest MemAvailable 1.1-1.7 GiB (below 3 GiB for 26 s in the first), 3.2-3.9 GiB swap, no kill. Only the third run's decode round met decode with its image, as its own check confirms (both sessions decoding from 104 s before the image to 60 s after); decode under the image ran ~20 tok/s. Production cannot reach that low point the same way: maxload sends its image straight to sd-server, while the image front pauses the 4B and admits an image only with 11.5-17 GiB plus a 4 GiB floor free. One request at 117,790 tokens alone: prefill 1,145 tok/s, decode 37.7 tok/s; two at once under that load, prefill 718-919 and decode 25-26 each. A snapshot at ~118k is 3.35 GB, so one conversation that deep fills most of the RAM cache. A ladder at 1 session with an explicit 8 GiB cache, minutes after a cold boot, read single repeats as low as 550 tok/s prefill and 24 tok/s decode at ~2k, ~8k and ~29k; the 4 GiB and automatic runs that followed were steady, and the cause is not isolated."""
   gate     = "Speculation is asserted per request on timings.draft_n (flashnext_depth_probe.py --require-draft); gufo logs `speculative=mtp draft_limit=7` on its load_completed line. Every trial request asserts on the answer's content, never on the status alone: #595 reports zero-token HTTP 200 replies under load."
 
   [models.qnext.vision]
@@ -134,7 +136,7 @@ role     = "delegate"
 gguf     = "Qwen3.5-4B-UD-Q4_K_XL.gguf"
 swap_id  = "qwen3.5-4b"                    # its llama-swap model id; how the tier names it
 size_gb  = 3.0
-on_gufo  = "NOT ON GUFO (2026-11-14). gufo's own text models start at Qwen3.8 27B, dense, which would not fit beside qnext and an image. Its community extension registry offers LFM3 1.7B (MIT), untested here; the last model under 4B in this slot, MiniCPM5-2B, lost it on recall and knowledge (2026-09-10). The slot exists so bulk tagging and cleanup run beside chat without taking the resident's two sessions (the ruling below). Reopens if a small model on gufo passes this slot's tagging slice."
+on_gufo  = "NOT ON GUFO (2026-11-19). gufo's own text models start at Qwen3.8 27B, dense, which would not fit beside qnext and an image. Its community extension registry offers LFM3 1.7B (weights under the LFM Open License, extension MIT), which lost this slot's tagging slice on 2026-11-19: 2.5x the throughput, tag precision 0.39 against 0.54, 60 % of tags in the pool against 85 % (WORK/model-serving.md, 2026-11-19). MiniCPM5-2B lost the slot on recall and knowledge (2026-09-10). The slot exists so bulk tagging and cleanup run beside chat without taking the resident's two sessions (the ruling below). Reopens if a small model on gufo passes this slot's tagging slice."
 purpose  = "The mechanical work, and since 2026-09-08 the model that actually does it: document tagging and transcript cleanup batches all resolve here. A meeting's summary falls back to it when qnext does not answer; qnext writes it otherwise, because on a 41-minute meeting this model, summarising 3,500-word chunks, invented a name and an organisation that qnext, reading the whole transcript, got right (WORK/model-serving.md, 2026-11-04)."
 ruling   = "THE SLOT AND THE DELEGATION PATTERN BOTH STAY (decided 2026-09-11), and this model holds the slot until a successor appears. Raised because a faster engine would narrow the resident's gap to this model from 4.4x prefill and 1.9x decode to roughly 1.4x and 1.3x, which retires SPEED as the reason to keep a second model. Three reasons survive that and none is measured: CONCURRENCY - a single-model box serving a tagging batch beside a chat turn shares one KV pool, and on halogen's published table two streams halve per-stream decode and the drafter stops speculating unless a stream is alone; THINKING COST - this model runs thinking fully off, which is what stops it spending its budget on reasoning_content and returning empty tags at finish_reason=length, and a reasoning resident would need an equivalent floor over a 400-document batch; TAGGING QUALITY ON THE RESIDENT, never run on the strip-and-reconstruct harness, on a slot that has already rejected two faster challengers for losing year, author recall and tag recall. AVAILABILITY argues the same way: one model means a stall takes chat, recall, tagging and image reading down together. The cells that would settle it are in WORK/halogen-eval.md."
 consumers = """PROMOTED 2026-09-08 from a role this key described to one it holds. Until the sole-resident deployment those three consumers pointed at :8081 and therefore at the 35B, while this entry's `purpose` said tagging was the delegate's job and the strip-and-reconstruct harness scored the 4B – both true of different paths, and nothing said so. THE COST IS NAMED RATHER THAN DISCOVERED LATER: the 4B has never been scored against the 35B on tagging, only against Ling-3.0-tiny, so the change in tagging quality is real and unmeasured. Against Ling it holds 100% within the prompt's 2-5 tag limit (Ling 52%), in-pool 87% (78), year 86% (76), authors 0.92 (0.82).
@@ -184,22 +186,21 @@ note     = """THE SANCTIONED MEMORY CONFIGURATIONS LIVE HERE, canonically (every
 A NUMBER IS MEANINGLESS WITHOUT ITS STATE. Against a 124 GiB GTT, qnext on gufo in production shape:
 
   state                                        GTT     MemAvailable   when
-  qnext alone, 2 sessions, 131k window        89.9    27.6           2026-11-02, gufo 0.28.1
-  qnext + the 4B delegate                      89.3    -              the standing pair, before any image (2026-09-27)
-  + zimage, loaded and idle                    98.7    16.7           after one image, during a busy maxload round (2026-09-28)
-  PEAK, one 1024x1024 image, 4B loaded         106     18.5           2026-09-27, gufo b722a61
-  PEAK, every model busy at once               112.3   0.2 (lowest)   maxload 2026-11-02, 0.28.1, 2 sessions at ~118k each, 131k window, 4 GiB RAM cache; under 1 GiB for 17 s, no kill
+  qnext alone, 2 sessions, 131k window        81.3    36.8           2026-12-05, EXL3 on gufo 0.40.0
+  qnext + the 4B delegate                      85.1    32.9           the standing pair, before any image (2026-12-05)
+  + zimage started, before its first image     92.7    24.6           maxload 2026-12-05
+  PEAK, every model busy at once               105.7   11.1 (lowest)  maxload 2026-12-05, 2 sessions at ~118k each, 131k window, 4 GiB RAM cache, stall timeout 180 s; the 300 s run: 105.1 and 12.9; no kill
 
-sd-server loads its weights on the FIRST REQUEST and not at start, so zimage adds ~10 GiB only once an image has been asked for, and ~17 GiB at the peak of a cold image. Under gufo every byte is a fixed allocation: the n-gram table is read from disk and holds no page cache, so nothing gives way before the kernel's OOM choice. The production image path pauses the 4B for each image (~5 GiB), the front refuses an image whose need MemAvailable cannot cover, and the pressure watcher unloads an idle zimage below 8 GiB – engine/infra/model-serving/README.md, *The admission guard*. The llama.cpp serve's table, where -lm mmap made the table reclaimable page cache: [retired.qnext_llamacpp] in engine/models.archive.toml.
+sd-server loads its weights on the FIRST REQUEST and not at start, so zimage adds ~10 GiB only once an image has been asked for, and 10.8 GiB at the peak of a 1024x1024 image, cold or warm, since it decodes tiled (2026-11-19; 16.8 decoded whole). Under gufo every byte is a fixed allocation: the n-gram table is read from disk and holds no page cache, so nothing gives way before the kernel's OOM choice, and the image server is that choice: hatch-image-front starts it with oom_score_adj 1000. The production image path pauses the 4B for each image (~5 GiB), the front refuses an image whose need MemAvailable cannot cover, and the pressure watcher unloads an idle zimage below 8 GiB – engine/infra/model-serving/README.md, *The admission guard*. The llama.cpp serve's table, where -lm mmap made the table reclaimable page cache: [retired.qnext_llamacpp] in engine/models.archive.toml.
 
 The three middle rows date from the 65k window, which ran 3.3 GiB lighter at load. CAVEATS THAT STILL BOUND IT: maxload ran with the speech container and GPU diarisation idle, and with the 4B left loaded through an image sent straight to sd-server, which production pauses and admits only with 11.5-17 GiB plus a 4 GiB floor free, so the 1.1 GiB low point is beyond what production allows; a run with diarisation active would size the margins.
 
 Serving quirks are comments on the llama-swap entry, where an operator editing it is actually looking; Turbo wants cfg-scale 1.0 and no negative prompt."""
-changes  = "Ask for a picture and one arrives in about half a minute, or 45 seconds if the model has to load first. It costs about ten gigabytes while loaded, sits alongside the resident and the delegate rather than displacing either, and unloads itself after 15 minutes idle. Asking for an image no longer costs you the chat model – that was the arrangement under the old escalation model, and it is gone."
+changes  = "Ask for a picture and one arrives in about 45 seconds, since the model loads for it; a second picture within a minute of the last takes about half a minute. It costs about ten gigabytes while loaded, sits alongside the resident and the delegate instead of displacing either, and unloads itself a minute after the last picture. Asking for an image no longer costs you the chat model – that was the arrangement under the old escalation model, and it is gone."
 
   [models.zimage.serve]
   binary   = "~/.local/share/image-gen/sd-cpp/c678dfe/vulkan/sd-server (host binary, all libs bundled)"
-  flags    = ["--diffusion-fa", "--cfg-scale 1.0", "--steps 8"]
+  flags    = ["--diffusion-fa", "--vae-tiling", "--cfg-scale 1.0", "--steps 8"]
   weights  = ["--diffusion-model z_image_turbo-Q8_0.gguf", "--llm Qwen3-4B-Instruct-2507-Q8_0.gguf", "--vae flux-ae.safetensors"]
   note     = "ADDED 2026-09-09 because its absence was silence, not coverage: models-check.py compares each standing model's running flags against `serve` BY THAT KEY, so an entry without one produced no line and no finding while reading as a clean run. Turbo wants cfg-scale 1.0 and no negative prompt. sd-server spells the bind `--listen-port`, not `--port`, and serves no /health (404, verified 2026-08-22) – hence `checkEndpoint: /` on the llama-swap entry, without which the readiness probe never turns green and every request queues into healthCheckTimeout."
 
@@ -208,7 +209,7 @@ changes  = "Ask for a picture and one arrives in about half a minute, or 45 seco
 role     = "speech"
 swap_id  = "speech"                        # its llama-swap entry; callers name a model id below
 size_gb  = 2.0                             # weights, measured on HF 2026-09-10: whisper turbo 1.62 + Kokoro 0.35 + Piper 0.06. RESIDENT COST IS NOT THAT: the container idles at ~60 MB RSS and reaches ~2.5 GiB while whisper is loaded, releasing it 300 s after the last transcription.
-on_gufo  = """NOT ON GUFO YET (2026-11-14); the strongest gufo candidate in the portfolio, unmeasured. gufo's picks are Qwen3-ASR 1.7B and Qwen3-TTS 1.7B at BF16. On the GPU they would take memory and decode time from the resident, which this entry runs on the CPU to avoid, and on gufo Qwen3-ASR returns no timestamps. gufo main also runs both on the XDNA NPU at about half GPU speed (upstream's figures of 2026-11-13; in no release yet), which removes the GPU objection, but the box's `amd_iommu=off` switches the NPU off; dropping it costs single-digit prefill on Vulkan, unmeasured on gufo (MEMORY.md, 2026-09-14). Qwen3-TTS speaks German among its ten languages, where Piper thorsten-medium is one small voice. Reopens when the NPU path ships in a release: then a prefill A/B of qnext with and without `amd_iommu=off`, a German listening test against Piper, and a German transcript against whisper."""
+on_gufo  = """NOT ON GUFO (2026-12-05): tested on gufo 0.40.0's XDNA NPU path and rejected. On four recordings of one speaker (German and English, quiet and noisy) Qwen3-ASR 1.7B's word error rate matched whisper's (0.039-0.080 against 0.039-0.055) at 4.5-6.8x real time, where whisper on the CPU ran 5-12x. Qwen3-TTS 1.7B has no German voice among its nine, and a listener rated Piper thorsten at least one league better. Ten minutes beside resident decoding failed nothing and logged no kernel error. The NPU also needs amd_iommu=off dropped, which costs 1-2 % of prefill. Reopens if Qwen3-TTS gains a German voice. Evidence: WORK/model-serving.md, 2026-12-05 (session)."""
 purpose  = "Speech in and speech out for the whole tailnet: Open WebUI's microphone and read-aloud, and any client that posts to /v1/audio/transcriptions or /v1/audio/speech. CPU only – it holds no GPU and takes no lease."
 server   = "speaches 0.8.3 (MIT), ghcr.io/speaches-ai/speaches:0.8.3-cpu, image digest sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8. Three executors behind the OpenAI audio endpoints: faster-whisper in, Kokoro and Piper out. PINNED TO THE RELEASE, NOT latest-cpu: 0.9.0 is in release-candidate upstream and renames the configuration this entry sets – stt_model_ttl and tts_model_ttl replace WHISPER__TTL, and preload_models arrives. Bump deliberately and re-read the WHISPER__* names against the new config.py when you do."
 
@@ -316,25 +317,28 @@ note    = "Vulkan rather than the ROCm build, on operational shape and not on sp
 name    = "gufo-runtime"
 what    = "the resident's engine: gufo, C++/HIP for gfx1151, on ROCm 10.1"
 ref     = "ghcr.io/gufo-org/toolboxes/gufo-runtime"
-digest  = "sha256:faaa6e21afb903bea20cbc893aa30239146e68e0252d412a7ff4932a26f236b8"
-version = "gufo version 0.28.1 (12effe3)"
+digest  = "sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec"
+version = "gufo version 0.40.0 (37f2000)"
 version_cmd = "gufo --version"
-note    = "Tag 0.28.1 carried this digest on 2026-10-30; built on ROCm 10.1 (clr-10.1 in its ROCM_PATH) and sharing no layers with 0.7.0, a 1.8 GiB pull. Gates on this digest, 2026-11-02: [models.qnext.serve].engine. Since 0.7.0 the releases made sampled MTP faster on multi-session servers (#655, #703, #742, #882), batched decode across sessions, added --stall-timeout-ms (0.13.0), moved Flash-Next to the component cache (0.11-0.14; disk writes log as component-cache-v1 event=published) and fixed the gfx1151 load wedge behind #685 (ROCm 10.1). Prefill is still one request at a time (#687). Startup deletes earlier-release *.kvc files from --cache-disk, so the first start after a bump begins cold. ROLLBACK: the 0.7.0 digest sha256:b280a3781e0588154149f76b6d3fb6f0bc5f56da0f5352887af521f0a62dcf70 is still on the box; set it here with version gufo version 0.7.0 (aedc129) and `what` on ROCm 7.2.3; in [models.qnext.serve].flags and the router entry put --cache-disk-staging-bytes 8589934592 back and drop --stall-timeout-ms; set resident_gib back to 90; run hatch install."
+# Compiled by serving-binaries into ~/.local/share/gufo-ext/gufo-runtime, rebuilt when the digest
+# changes, and mounted by the router at the container's extension store.
+extensions = ["qwen38_flash_next_exl3@0.1.3"]
+note    = "Tag 0.40.0 carried this digest on 2026-12-05 (built 2026-12-03), 0.66 GB new over 0.36.0. Gates on this digest, 2026-12-05: [models.qnext.serve].engine. DO NOT BUMP IT UNTIL THE EXTENSION FOLLOWS: qwen38_flash_next_exl3 links Flash-Next headers that carry no compatibility promise, gufo #1628 (merged after 0.40.0) renames them, and the extension README's *Supported Gufo revisions* table must name the new release first. Since 0.28.1 the releases give RAM-cache memory back under pressure (#1275, 0.36.0), load extension modules that depend on in-tree extensions (#1376, 0.37.0), speed Flash-Next single-user decode 5-9 % (#1459, 0.38.0) and add Qwen4 35B-A3B (0.40.0). Prefill is still one request at a time (#687). Startup deletes earlier-release *.kvc files from --cache-disk, so the first start after a bump begins cold. ROLLBACK to the GGUF on 0.28.1: revert the commit that switched qnext to EXL3 (WORK/model-serving.md names it), which restores this row to digest sha256:faaa6e21afb903bea20cbc893aa30239146e68e0252d412a7ff4932a26f236b8, the GGUF and its MTP head in [models.qnext] and the router entry, --stall-timeout-ms 60000 and resident_gib 93; run hatch install and restart llama-swap. That digest and the GGUF are still on the box."
 
 # ─────────────────────────────────────────────────────────────────────────────────────
-# THE WEIGHTS. One row per file in the box's GGUF store, and the only home for a byte size
-# or a digest. `engine/infra/model-store/download-candidates.sh` renders its manifest from
-# these rows at every boot and holds nothing of its own; until 2026-09-10 it carried its own
-# copy of every size, which is the duplication this table ends.
+# THE WEIGHTS. One row per file in the box's weights store (<models>/gguf, which holds the EXL3
+# checkpoint as well as the GGUFs), and the only home for a byte size or a digest.
+# `engine/infra/model-store/download-candidates.sh` renders its manifest from these rows at
+# every boot and holds nothing of its own.
 #
 # TWO STATES, and the difference is what a cold rebuild pulls over the WAN:
 #
 #   serving   the deployed configuration loads it. This set IS the omni-modal package's
-#             weights – a machine that has these ten files and the configuration in this
-#             repo serves text, the delegate, images and vision. Fetched if missing.
+#             weights – a machine that has these files and the configuration in this repo
+#             serves text, the delegate, images and vision. Fetched if missing.
 #   archived  on the box and nothing loads it. NEVER fetched. Retired models keep their
 #             weights (2026-09-08) so a re-test costs no download, but a fresh box
-#             must not spend 400 GB of metered uplink acquiring them, and deleting one here
+#             must not spend 600 GB of metered uplink acquiring them, and deleting one here
 #             must stay deleted – the 2026-08-06 re-pull was an active row for a model that
 #             had been pruned two days earlier.
 #
@@ -354,57 +358,208 @@ note    = "Tag 0.28.1 carried this digest on 2026-10-30; built on ROCm 10.1 (clr
 # flux-ae.safetensors is CHECKED after a pull, and its row says why.
 # ─────────────────────────────────────────────────────────────────────────────────────
 
+# The resident's EXL3 checkpoint, 4.05 bpw (h6, ng6): every file the extension's models.lock.json
+# lists for flash-next-exl3-4bpw at extension commit 3b3675c, in its own directory of the store,
+# which `[models.qnext].checkpoint` names. The revision is the Hub branch that holds this bit
+# width. Every sha256 is checked after a fresh fetch.
 [[weights]]
-file   = "Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf"
-repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"
-path   = "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf"
-revision = "38bb39ee97821de2c9009abb7e93950eec396e66"
-bytes  = 10946624
-sha256 = "4448186216b3af4cc558bbce2c3213f01608f8f8b2e5267a9767971dd3ec8082"
+file   = "exl3/flash-next-exl3-4bpw/LICENSE"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "LICENSE"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 3235
+sha256 = "a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08"
 state  = "serving"
 for    = "qnext"
-
 [[weights]]
-file   = "Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf"
-repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"
-path   = "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf"
-revision = "38bb39ee97821de2c9009abb7e93950eec396e66"
-bytes  = 49859583136
-sha256 = "3f342f1c1580473f1ee94ddd5b28206e8c07a70fa1a366f59d1d6c922919a6c9"
+file   = "exl3/flash-next-exl3-4bpw/chat_template.jinja"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "chat_template.jinja"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8952
+sha256 = "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
 state  = "serving"
 for    = "qnext"
-
 [[weights]]
-file   = "Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf"
-repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"
-path   = "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf"
-revision = "38bb39ee97821de2c9009abb7e93950eec396e66"
-bytes  = 49376141504
-sha256 = "56758f40269cad5cd9b0d3d6fbae0f40f6d5be6de49e4ab392dbe83157d9cbd3"
+file   = "exl3/flash-next-exl3-4bpw/config.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "config.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 5055
+sha256 = "2ff43c0d52242195071dbb6b190f358eaf74d54ba64abdd780d4776c102ed719"
 state  = "serving"
 for    = "qnext"
-
 [[weights]]
-file   = "Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf"
-repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"
-path   = "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf"
-revision = "38bb39ee97821de2c9009abb7e93950eec396e66"
-bytes  = 12087983520
-sha256 = "753bda48b98ba4f1636134a90a967de1b2d3908a236c026e464777342e53510a"
+file   = "exl3/flash-next-exl3-4bpw/generation_config.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "generation_config.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 202
+sha256 = "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"
 state  = "serving"
 for    = "qnext"
-note   = "103.7 GiB on disk and 84 GiB resident under gufo, which reads the 26.8 GiB n-gram table from disk and holds no page cache for it. Under llama.cpp the same rung does not fit the 102 GiB ceiling without routing that table out with -ot, which is why the rows in engine/models.archive.toml carried UD-IQ4_XS until the gufo switch. gufo finds the other three shards beside the first. Pulled at repo revision 38bb39e, sha256 checked against the LFS oids 2026-09-27. `main` has served a different split of the same tensors since 2026-11-04, so all four rows pin that revision."
-
 [[weights]]
-file   = "mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"
-repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"
-path   = "MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"
-bytes  = 2786568256
-sha256 = "5ff54097406a905cf3a724c709124ceb0e3e10235ee862298969e91c96fa96e6"
+file   = "exl3/flash-next-exl3-4bpw/merges.txt"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "merges.txt"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 3353259
+sha256 = "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
 state  = "serving"
 for    = "qnext"
-note   = "Unsloth's shared MTP head, the one gufo's adaptive drafter is built and measured against. A different file from the archived mtp-Qwen-Qwen3.8-Flash-Next-Q8_0.gguf beside it, which is the head llama.cpp measured slower than no draft; the store is flat, so the names are all that tell them apart."
-
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00001-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00001-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8059362762
+sha256 = "f7aada062016dd519e73778a55b5f2c27420d133cc1d9c32a16fdda84628db46"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00002-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00002-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8067865392
+sha256 = "9b59a1f2aa822da10605bac5b30993db5de16980438519021639ec7f00277a7c"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00003-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00003-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8062251066
+sha256 = "afd197293ebf95ae2f12eb9765845b6bb1458501de8d538d1004216e7f7276cd"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00004-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00004-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8067896318
+sha256 = "2e307c9bbc15d5ea60d83eb305cc33b53781278f5d06d89f0e5c748b49fb0daf"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00005-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00005-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8062251066
+sha256 = "86117026391a449dfee9694a29c71550bfcfb522bbeedad2f5628d44fdd34562"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00006-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00006-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8067896318
+sha256 = "f8f64d518e44707fab7522671799e740dc24ec8b637444104795a6ec8f3f774e"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00007-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00007-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8062251066
+sha256 = "fe71c41078d23d8350bb397b52a2879c0532735ae75536fb34c74c3fc0e42312"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00008-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00008-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 8067896318
+sha256 = "e46d1886537d7e61f640548b35da990f289261fecc330b890723a09aab278382"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model-00009-of-00009.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model-00009-of-00009.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 3191543125
+sha256 = "15b7fced049294ee13f084079603ebb3e7b7a3c36271a7cfc3cf3a902ed53ae5"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/model.safetensors.index.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "model.safetensors.index.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 32677781
+sha256 = "3375f7333b96069f476f191e929bc6dfbe8a3a3557e8844dec3d91dcded4657e"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/ngram_embedding.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "ngram_embedding.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 39040193720
+sha256 = "c63613666649014e668cdbd32a4e3f1e8beda697eb4f3a1874300d93a1bfbc75"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/preprocessor_config.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "preprocessor_config.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 390
+sha256 = "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/tokenizer.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "tokenizer.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 12809320
+sha256 = "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/tokenizer_config.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "tokenizer_config.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 17928
+sha256 = "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/video_preprocessor_config.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "video_preprocessor_config.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 385
+sha256 = "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/vision_k6.safetensors"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "vision_k6.safetensors"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 561389181
+sha256 = "04a66385d96ee7015dab2202615de786319d6219cd70b5208ef00f363b34b620"
+state  = "serving"
+for    = "qnext"
+[[weights]]
+file   = "exl3/flash-next-exl3-4bpw/vocab.json"
+repo   = "turboderp/Qwen3.8-Flash-Next-exl3"
+path   = "vocab.json"
+revision = "55a732e0c4c3d4614bc42b68493bb930d9b02c0a"
+bytes  = 6722759
+sha256 = "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+state  = "serving"
+for    = "qnext"
 [[weights]]
 file   = "Qwen3.8-Flash-Next-mmproj-BF16.gguf"
 repo   = "unsloth/Qwen3.8-Flash-Next-GGUF"

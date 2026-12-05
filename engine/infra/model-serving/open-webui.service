@@ -20,10 +20,19 @@
 # THE IMAGE IS PINNED TO A RELEASE TAG on the ExecStart line, its only home: `jaki` and
 # `owui-bringup` read it from there. How to bump it: README.md, "Open WebUI's settings".
 #
-# FILE UPLOADS GO INTO THE CONTEXT, NOT A VECTOR STORE. Open WebUI's default is to chunk,
-# embed and retrieve top-k, which silently truncates what the model sees. The two RAG_* /
-# BYPASS_* variables below turn that off. Verify it took after any image update:
-# Admin Settings → Documents → "Bypass Embedding and Retrieval" must be on.
+# FILE UPLOADS GO INTO THE CONTEXT WHOLE, three variables together. The two RAG_* / BYPASS_*
+# variables stop Open WebUI chunking, embedding and retrieving top-k, which silently truncates
+# what the model sees. DEFAULT_MODEL_METADATA turns on each model's "Preload files"
+# (capabilities.file_context): since 0.13.1 it is off for chats with native function calling,
+# which is every browser chat by default, and the model then gets only a list of attachments and reads each one through a tool, 10k
+# characters a call by default (utils/tools.py is_file_context_enabled). A model's own setting
+# wins over this default. Verify after any image update: Admin Settings → Documents → "Bypass
+# Embedding and Retrieval" on, and a PDF upload reaching the model whole.
+#
+# THE SIGNING KEY LIVES IN THE VOLUME. Open WebUI's start script writes a generated key to
+# WEBUI_SECRET_KEY_FILE, by default /app/backend/.webui_secret_key, which `--rm` throws away,
+# so each restart would make a new key and sign everyone out. Two-factor secrets are encrypted
+# with the same key, so a backup of the database needs this file beside it.
 #
 # THIS FILE IS THE CONFIGURATION. `ENABLE_PERSISTENT_CONFIG=False` stops Open WebUI reading
 # its own database for settings: `Config.get` returns the value derived from the environment
@@ -70,7 +79,7 @@ EnvironmentFile=%h/.config/hatch/env
 ExecStartPre=/bin/sh -c 'test -n "$HATCH_SERVE_HOST" -a -n "$HATCH_SERVE_URL" || { echo "HATCH_SERVE_HOST or HATCH_SERVE_URL is empty: run hatch install, and check [endpoints].serve_url" >&2; exit 78; }'
 ExecStartPre=-/usr/bin/podman rm -f open-webui
 # OPENAI_API_CONFIGS marks connection 0 as a llama.cpp provider, which makes Open WebUI send each
-# earlier answer's reasoning back as `reasoning_content` (`get_reasoning_format`, 0.11.4). Without
+# earlier answer's reasoning back as `reasoning_content` (`get_reasoning_format`, utils/middleware.py). Without
 # it the answer goes back alone, and gufo then reuses only the first message of a chat from its
 # cache and re-reads the rest every turn (measured 2026-09-28). It also enables the
 # admin panel's model load and unload for that connection and a llama.cpp flag on *Continue*.
@@ -95,10 +104,12 @@ ExecStart=/usr/bin/podman run --rm --name open-webui \
   -e ENABLE_OLLAMA_API=False \
   -e ENABLE_PERSISTENT_CONFIG=False \
   -e ENABLE_FOLLOW_UP_GENERATION=False \
+  -e WEBUI_SECRET_KEY_FILE=/app/backend/data/.webui_secret_key \
   -e WEBUI_AUTH=True \
   -e ENABLE_SIGNUP=True \
   -e BYPASS_EMBEDDING_AND_RETRIEVAL=True \
   -e RAG_FULL_CONTEXT=True \
+  -e 'DEFAULT_MODEL_METADATA={"capabilities":{"file_context":true}}' \
   -e WEBUI_URL=${HATCH_WEBUI_URL} \
   -e AUDIO_STT_ENGINE=openai \
   -e AUDIO_STT_OPENAI_API_BASE_URL=${HATCH_SERVE_URL} \
@@ -110,7 +121,7 @@ ExecStart=/usr/bin/podman run --rm --name open-webui \
   -e AUDIO_TTS_MODEL=speaches-ai/Kokoro-82M-v1.0-ONNX \
   -e AUDIO_TTS_VOICE=af_heart \
   -e AUDIO_TTS_API_KEY=hatch-local \
-  ghcr.io/open-webui/open-webui:v0.11.4
+  ghcr.io/open-webui/open-webui:v0.13.4
 ExecStop=/usr/bin/podman stop -t 20 open-webui
 Restart=on-failure
 RestartSec=15

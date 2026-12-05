@@ -1,6 +1,6 @@
 # Running jaki day to day
 
-**Status: current (2026-10-05).** Deployed on the reference machine. Installing from nothing is
+**Status: current (2026-12-05).** Deployed on the reference machine. Installing from nothing is
 [`machines/jaki/README.md`](../../../machines/jaki/README.md); writing a client is
 [`clients.md`](../../../machines/jaki/clients.md) beside it. This page is for operating the
 server once it runs.
@@ -22,9 +22,9 @@ Loading one never unloads another, so entries accumulate as they are asked for a
 
 | entry | answers | size | in `/v1/models` | unloads |
 |---|---|---|---|---|
-| `qnext` | the chat model: chat, drafting, long documents, images in; gufo in a podman container | 89 GiB | yes | never, once loaded |
+| `qnext` | the chat model: chat, drafting, long documents, images in; gufo in a podman container, serving turboderp's EXL3 checkpoint through a compiled extension | 81 GiB | yes | never, once loaded |
 | `qwen3.5-4b` | the small model: short mechanical jobs such as tagging or transcript cleanup | 3 GB | no | never, once loaded |
-| `zimage` | the image model: Z-Image-Turbo through `sd-server` | 11 GB | no | after 15 idle minutes |
+| `zimage` | the image model: Z-Image-Turbo through `sd-server` | 11 GB | no | a minute after its last image |
 | `speech` | transcription and speech synthesis: speaches on the CPU | 2 GB | no | never, once started |
 
 
@@ -39,22 +39,20 @@ The three entries other than `qnext` are `unlisted`. That keeps them out of ever
 and a client still reaches them by id. The chat surface therefore shows one model.
 
 **Memory.** Against the GPU's 124 GiB, with the chat model at its 131,072-token window and two
-sessions (measured 2026-10-05):
+sessions (measured 2026-12-05, gufo 0.40.0):
 
 | state | GPU memory (GTT, GiB) | MemAvailable (GiB) |
 |---|--:|--:|
-| chat model alone | 89.2 | – |
-| peak with every model busy at once: a ~118k-token request on each session, the small model, a search and an image | 114.6 | 1.1 at the lowest, below 3 for 26 s |
+| chat model alone, at ready | 79.4–81.3 | – |
+| every model busy at once: a ~118k-token request on each session, the small model, a search and an image | – | 11.1–12.9 at the lowest |
 
-That peak sent its image straight to sd-server. In production the image front pauses the small
-model first and admits an image only with 11.5–17 GiB plus a 4 GiB floor free, so production
-does not reach that low point by the same route. At the earlier 65,536-token window the chat and
-small model held 89.3 GiB together and one image peaked at 106; neither has been measured at the
-current window.
+That run sent its image straight to sd-server. In production the image front pauses the small
+model first and admits an image only with 11.5–17 GiB plus a 4 GiB floor free.
 
 The chat model serves two requests at once (`--sessions 2`) with its RAM cache capped at 4 GiB.
-Four sessions ran out of memory with every model busy. The reason for each flag is in
-`[models.qnext.serve]` in `engine/models.toml`.
+Four sessions ran out of memory with every model busy. gufo ends itself when a unit of work runs
+past `--stall-timeout-ms`, set to 180 s: under that load one unit ran past 60 s although nothing
+hung. The reason for each flag is in `[models.qnext.serve]` in `engine/models.toml`.
 
 `sd-server` loads its weights on the first image request, so the image model adds about 10 GiB
 only after someone has asked for an image. gufo allocates its memory up front and holds no page
@@ -103,8 +101,8 @@ that trusted it then waits for a cold load inside its own timeout.
 ### After a boot
 
 `ttl: 0` stops an entry from unloading; it does not load it. The first request after a boot
-waits for the load: 25–30 s for the chat model when its weights are in the page cache, 65–95 s
-otherwise (measured 2026-09-28). To have the standing models loaded before a job needs them:
+waits for the load: 60–80 s for the chat model from cold (measured 2026-12-05). To have the
+standing models loaded before a job needs them:
 
 ```
 hatch gpu-lease acquire --who <name> --why <tag> --resident serve
@@ -126,9 +124,9 @@ hatch gpu-lease launch --who <name> --why <tag> --resident stop -- <command>
 
 `--resident stop` asks the router to unload its models through `POST /api/models/unload`, and
 loads them again on release. There is no unit to stop by hand, since every model is a child
-process of the router. Reloading can take up to 300 s per standing model, so 600 s for both when
-the chat model's weights are not in the page cache; a warm reload took 23 to 25 s. If a reload
-fails, *When a load fails, the reason is in the journal* below says where to look.
+process of the router. Reloading can take up to 300 s per standing model, so 600 s for both; the
+chat model is ready 60–80 s after a cold start. If a reload fails, *When a load fails, the
+reason is in the journal* below says where to look.
 
 `--resident stop` also stops the speech server. It comes back on the next speech request instead
 of on release, because it is not in `HATCH_ROUTER_RESIDENTS`; that list names what holds the
@@ -146,7 +144,7 @@ doctor`:
 
 ```
 download-candidates --check    # every weight file at its exact size
-serving-binaries --check       # the binaries and the chat model's engine image against their digests
+serving-binaries --check       # the binaries and the chat model's engine image against their digests, and its extension
 speaches-models --check        # the speech models in the cache
 ```
 
@@ -189,6 +187,14 @@ produced it. The router finds each binary through a `HATCH_BIN_*` variable that 
 writes, so updating one takes three steps: `serving-binaries`, `hatch install`, restart.
 `serving-binaries --check` reports a binary that is missing or not from its pinned archive.
 
+The chat model's engine is the gufo image pinned by digest in `[[images]]`, plus the extension
+`qwen38_flash_next_exl3` that serves the EXL3 checkpoint. `serving-binaries` pulls the image and
+compiles the extension on the CPU into `~/.local/share/gufo-ext/gufo-runtime`, again whenever the
+digest changes; the router mounts that directory as the container's extension store. **Bump the
+image only to a gufo release the extension's *Supported Gufo revisions* table names:** the
+extension links gufo headers that carry no compatibility promise. The `[[images]]` note in
+`engine/models.toml` names the release it waits for.
+
 The first Open WebUI account becomes the admin. Sign-up stays open after that
 (`ENABLE_SIGNUP=True`), so anyone who can reach the address can register; new accounts are
 `pending` and cannot chat until an admin approves them. The first start takes 10–20 minutes
@@ -203,7 +209,7 @@ that a change made in Admin Settings applies at once and is gone at the next res
 is written only to memory. The unit is the only place a change lasts: edit it, then run
 `systemctl --user restart open-webui`.
 
-The unit sets three things a fresh Open WebUI gets wrong:
+The unit sets four things a fresh Open WebUI gets wrong:
 
 - **Audio.** Both engines are OpenAI-compatible against `HATCH_SERVE_URL`: speech in is
   `deepdml/faster-whisper-large-v3-turbo-ct2`, speech out `speaches-ai/Kokoro-82M-v1.0-ONNX`
@@ -221,17 +227,26 @@ The unit sets three things a fresh Open WebUI gets wrong:
   small model in their picker. Follow-up suggestions are off
   (`ENABLE_FOLLOW_UP_GENERATION=False`): each was one more chat-model request per answer.
 - **Uploaded files go into the context whole.** `BYPASS_EMBEDDING_AND_RETRIEVAL=True` and
-  `RAG_FULL_CONTEXT=True` do this. By default Open WebUI splits a file, embeds the pieces and
-  passes the model only the few that match, so the model sees part of the file without saying
-  so. With the whole file in the context, the limit is the context window: 131k tokens on the
-  chat model, 16k on the small model. A larger document is cut off without an error.
+  `RAG_FULL_CONTEXT=True` stop Open WebUI splitting a file, embedding the pieces and passing the
+  model only the few that match. `DEFAULT_MODEL_METADATA` turns on *Preload files* for every
+  model; without it, a chat with native tool calling, which is every browser chat by default,
+  gives the model only a list of attachments, and the model reads each through a tool, 10k characters a call. A model's own
+  *Preload files* setting in the model editor overrides the default. With the whole file in the
+  context, the limit is the context window: 131k tokens on the chat model, 16k on the small
+  model. A larger document is cut off without an error.
+- **Sign-ins survive a restart.** `WEBUI_SECRET_KEY_FILE` puts the generated signing key in the
+  volume. Open WebUI's default path is inside the container, which `--rm` discards, so each
+  restart would make a new key and sign everyone out. Two-factor secrets are encrypted with the
+  same key, so the key file belongs in every backup of the database.
 
-Check both after updating the image; the variable names are upstream's and can change.
+Check uploads and sign-in after updating the image; the variable names are upstream's and can
+change.
 
 The image is pinned to a release tag on the `ExecStart` line of `open-webui.service`, and `jaki`
 and `owui-bringup` read the tag from there. To update: back up the database with sqlite3's
-backup command from inside the container, edit the tag, pull, restart, and check the two
-settings above. Most releases migrate the database, so going back needs that backup as well as
+backup command and copy `.webui_secret_key` beside it, edit the tag, pull, restart, and check
+uploads and sign-in as above. `stack-watch` reports a new release
+(`engine/apps/stack-watch/`). Most releases migrate the database, so going back needs that backup as well as
 the old tag.
 
 The pin is the standard image, 1.5 GiB compressed. The `-slim` variant is 168 MiB, but it cannot
@@ -281,7 +296,7 @@ Anything that wants GPU memory is one of four kinds. This router serves the midd
 
 **Put every entry in the `box` group, GPU or not.** An entry in no group lands in the router's
 `(default)` group, which is exclusive, so loading it would unload everything in `box`. That is
-why `speech` is in `box` although it uses no GPU: without it, a dictation would unload the 89
+why `speech` is in `box` although it uses no GPU: without it, a dictation would unload the 81
 GiB chat model.
 
 **`persistent: true` does not keep an entry loaded.** It stops other groups from unloading the

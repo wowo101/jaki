@@ -165,7 +165,7 @@ cmd_install() {
     printf '\n  NOTE: put ~/.local/bin on your PATH; the installed commands, jaki among them, live there.\n'
   fi
 
-  say "Fetching the engines, the router and the image server (~90 MB, and a ~2.9 GB container image for the resident; digests checked)"
+  say "Fetching the engines, the router and the image server (~90 MB, and a ~4 GB container image for the resident with its extension compiled; digests checked)"
   run serving-binaries || die "serving-binaries failed"
 
   say "Fetching the speech server image (~1 GB) and its models (~2 GB)"
@@ -178,7 +178,7 @@ cmd_install() {
     run podman pull "$OWUI_IMAGE" || die "podman pull failed. On a link where it keeps dying, run pull-image-resumable $OWUI_IMAGE until it prints DONE (it resumes each time), then this install again"
   fi
 
-  say "Starting the weights download (~120 GiB, resumes across restarts and reboots)"
+  say "Starting the weights download (~114 GiB, resumes across restarts and reboots)"
   run systemctl --user start download-candidates || die "could not start the download service; see: journalctl --user -u download-candidates"
 
   say "Next"

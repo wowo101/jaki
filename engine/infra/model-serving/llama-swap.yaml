@@ -92,11 +92,11 @@ macros:
 models:
 
   # ── the resident ───────────────────────────────────────────────────────────────────
-  # Qwen3.8-Flash-Next on gufo: the box's only large model, and the only one this file lists.
+  # Qwen3.8-Flash-Next as EXL3 on gufo: the box's only large model, and the only one this file lists.
   # Profile copied from engine/models.toml [models.qnext.serve] + .vision.
   #
   # A GUARDED GPU CONTAINER, the third launch shape in the header. gufo is a C++/HIP engine for
-  # gfx1151 on ROCm 10.1 (0.28.1), shipped only as a container image, so this is a `podman run` behind
+  # gfx1151 on ROCm 10.1 (0.40.0), shipped only as a container image, so this is a `podman run` behind
   # the guard. What that shape needs, each of which breaks something when dropped:
   #   ${env.HATCH_IMG_GUFO_RUNTIME}  the image by digest (`ref@sha256:…`), which `hatch install`
   #               emits from the [[images]] row. Never a tag: the upstream rebuilds its tags.
@@ -108,12 +108,17 @@ models:
   #   cmdStop     the container runs in its own libpod scope and can outlive a router restart,
   #               after which the guard refuses the next start with exit 98.
   #   checkEndpoint /ready  gufo's /health answers before the model has loaded.
-  #   --stall-timeout-ms 60000  a generation that makes no progress for a minute exits 75 and
-  #               the router restarts it; without it a stuck request can hold a session for
-  #               hours while /ready stays green (gufo #753).
+  #   --stall-timeout-ms 180000  a scheduler that starts no work for that long exits 75 and the
+  #               router restarts it; without it a stuck request can hold a session for hours
+  #               while /ready stays green (gufo #753). 180 s because two ~118k-token prefills beside an image ran one work
+  #               unit past 60 s on gufo 0.40.0, which exited though nothing hung (2026-12-05).
+  #   the gufo-ext mount  the extension store serving-binaries compiles qwen38_flash_next_exl3
+  #               into, for this image; without it gufo has no provider for the EXL3 checkpoint
+  #               and refuses to load it.
   #
-  # The store is flat: gufo finds the other three shards beside the first. The n-gram table is
-  # read from disk and holds no page cache, so 104 GiB of weights hold 84 GiB resident.
+  # The weights are the EXL3 checkpoint's directory in the store, exl3/flash-next-exl3-4bpw;
+  # the image projector is the GGUF beside it. The n-gram table is read from disk and holds no page cache,
+  # so 100 GiB of weights hold 81 GiB at ready.
   #
   # Effort is `--reasoning-effort low`, server-side like the llama.cpp serve's
   # --chat-template-kwargs was; sampling is gufo's own flags with the registry's values.
@@ -122,7 +127,7 @@ models:
     name: "Qwen3.8-Flash-Next"
     description: >-
       The machine's model. Chat, search over your notes, drafting, and it reads images. About
-      50 tokens a second at chat depth. Its German is poor and drops the occasional Chinese
+      55 to 60 tokens a second at chat depth. Its German is poor and drops the occasional Chinese
       word where a German one belongs.
     cmd: |
       ${env.HATCH_HOME}/.local/bin/hatch-serving-guard
@@ -130,18 +135,19 @@ models:
       --network host --userns=keep-id --group-add keep-groups
       --device /dev/kfd --device /dev/dri --ulimit memlock=-1
       -v ${store}:/models:ro
+      -v ${env.HATCH_HOME}/.local/share/gufo-ext/gufo-runtime:/home/gufo/.local/share/gufo/extensions
       -v ${env.HATCH_HOME}/.local/state/gufo-cache:/cache
       ${env.HATCH_IMG_GUFO_RUNTIME}
       gufo serve --host 127.0.0.1 --port ${PORT} llm
-      --model /models/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
+      --model /models/exl3/flash-next-exl3-4bpw
       --served-model-name qnext --context 131072 --sessions 2
       --cache-ram-bytes 4294967296 --max-pending-per-client 16 --max-connections 24
-      --speculative mtp --mtp-model /models/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf
+      --speculative mtp
       --mmproj /models/Qwen3.8-Flash-Next-mmproj-BF16.gguf
       --reasoning-effort low
       --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
       --presence-penalty 0.0 --repeat-penalty 1.0
-      --cache-disk /cache --stall-timeout-ms 60000
+      --cache-disk /cache --stall-timeout-ms 180000
     cmdStop: /usr/bin/podman stop -t 30 hatch-qnext
     # The router lets this many requests be in flight to qnext and answers 429 past it; its own
     # default is 10. 18 is gufo's 2 sessions plus its 16 queued, so the router stops admitting
@@ -191,14 +197,17 @@ models:
   # (/sdapi/v1) and its own async queue (/sdcpp/v1). Note sd-server spells the bind
   # --listen-port, not --port. Turbo wants cfg-scale 1.0 and no negative prompt.
   #
-  # Keeps its ttl rather than taking ttl: 0. An image gesture can afford a 15 s reload; the
-  # resident and the delegate cannot afford a request that waits on one.
+  # ttl 60: the image server leaves a minute after its last image, so its ~10 GiB is held only
+  # while images are being asked for. Kept warm 15 minutes, it sat beside gufo 0.35.0, the 4B and a
+  # qmd search under maxload and the box ran down to 3.3 GiB free (WORK/model-serving.md,
+  # 2026-11-20). An image gesture can afford the reload; the resident and the delegate cannot
+  # afford a request that waits on one, so they keep ttl 0.
   zimage:
     name: "Z-Image-Turbo – local image generation"
     description: >-
       Turns a written prompt into an illustration on the box. Concept imagery and essay
       material, not diagrams – diagrams are better code-rendered.
-      Costs seconds per image and ~10 GiB while loaded; unloads after 15 minutes idle.
+      Costs seconds per image and ~10 GiB while loaded; unloads a minute after the last image.
     # hatch-image-front starts sd-server on a port of its own and proxies ${PORT} to it, so
     # that before each generation it can pause the delegate (see its header). The guard still
     # sizes the three weight files from the arguments after `--`.
@@ -210,12 +219,14 @@ models:
       --diffusion-model ${store}/z_image_turbo-Q8_0.gguf
       --llm ${store}/Qwen3-4B-Instruct-2507-Q8_0.gguf
       --vae ${store}/flux-ae.safetensors
-      --diffusion-fa --cfg-scale 1.0 --steps 8
+      --diffusion-fa --vae-tiling --cfg-scale 1.0 --steps 8
+    # --vae-tiling holds a 1024x1024 image's peak at 10.8 GiB against 16.8 decoded whole, for ~4 s
+    # an image (2026-11-19); whole decoding's extra 6 GiB is what ran maxload out of memory.
     # sd-server serves no /health (404, verified 2026-08-22); without this the default
     # readiness probe never turns green and every request queues into healthCheckTimeout.
     checkEndpoint: /
     unlisted: true              # reached by its id at /v1/images/generations; Open WebUI has no image generation configured
-    ttl: 900
+    ttl: 60
 
 
   # ── speech in and speech out ───────────────────────────────────────────────────────

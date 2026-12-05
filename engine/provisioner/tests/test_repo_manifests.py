@@ -8,6 +8,7 @@ target's mode — so moving those three to the symlink strategy shipped three sh
 that PATH would not run, and `~/.local/bin/qmd` was the recall substrate's guard.
 """
 import os
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -46,9 +47,21 @@ class TestRepoManifests(unittest.TestCase):
             if m.kind == "verb" and m.exec_name:
                 rels.append(m.exec_name)
             if m.kind == "plugin":
-                rels = []          # outputs are build products, absent before a build
+                # Built outputs are absent before a build. With no build, they are the source.
+                rels = [] if m.build else list(m.outputs)
             missing += [str((d / r).relative_to(ROOT)) for r in rels if not (d / r).is_file()]
         self.assertEqual(missing, [], f"declared but not in the repo: {missing}")
+
+    def test_unbuilt_plugin_outputs_are_not_gitignored(self):
+        # A no-build plugin ships its committed outputs; an ignored one would exist here
+        # and be missing on every other machine after a pull.
+        rels = [str((d / r).relative_to(ROOT)) for d, m in _manifests()
+                if m.kind == "plugin" and not m.build for r in m.outputs]
+        if not rels:
+            return
+        ignored = subprocess.run(["git", "check-ignore", "--no-index", *rels], cwd=ROOT,
+                                 capture_output=True, text=True).stdout.split()
+        self.assertEqual(ignored, [], f"no-build plugin outputs ignored by git: {ignored}")
 
     def test_no_two_artefacts_claim_one_file_destination(self):
         seen = {}

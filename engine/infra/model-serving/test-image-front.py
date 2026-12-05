@@ -190,6 +190,10 @@ http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()
 
     # Stopped mid-image, as llama-swap's ttl or a lease's unload would.
     child = int(sdpid.read_text())
+    adj = pathlib.Path(f"/proc/{child}/oom_score_adj").read_text().strip()
+    check("the image server is the kernel's first OOM victim", adj == "1000", adj)
+    check("and the front keeps its own priority",
+          pathlib.Path(f"/proc/{front.pid}/oom_score_adj").read_text().strip() != "1000")
     threading.Thread(target=lambda: post("/v1/images/generations", timeout=10), daemon=True).start()
     wait_for(marker.exists, 5)
     front.terminate()

@@ -159,11 +159,51 @@ for row in "${REGISTRY_ROWS[@]}"; do
 done
 
 # ── container images ────────────────────────────────────────────────────────────────
+# A row's `extensions` are gufo extensions compiled into ~/.local/share/gufo-ext/<name>, which
+# the router mounts at the container's extension store. `gufo extension install` compiles a
+# module against the image's own SDK, so a module is only valid for the image it was built in:
+# `.image-digest` records that image, and a different pinned digest rebuilds the store. The
+# build needs the network (it clones the extension at its registry-locked commit) and no GPU.
+GUFO_EXT_ROOT=${GUFO_EXT_ROOT:-$HOME/.local/share/gufo-ext}
+gufo_extensions() {  # gufo_extensions <image name> <ref@digest> <digest> "<id@ver> ..."
+  local name=$1 target=$2 digest=$3 wanted=$4 store="$GUFO_EXT_ROOT/$1" listed e id ver
+  mkdir -p "$store"
+  if [ "$(cat "$store/.image-digest" 2>/dev/null)" != "$digest" ]; then
+    if [ "$CHECK_ONLY" = 1 ]; then
+      echo "[MISSING] gufo extensions for image $name: $store was not built in $digest"; return 1
+    fi
+    # Only what `gufo extension install` writes: installed.json, .lock, .staging and one
+    # directory per extension id.
+    rm -rf "$store/installed.json" "$store/.lock" "$store/.staging"
+    for e in $wanted; do rm -rf "${store:?}/${e%@*}"; done
+  fi
+  listed=$(podman run --rm --network host --userns=keep-id:uid=1000,gid=1000 \
+             -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" gufo diagnose --section extensions 2>&1)
+  for e in $wanted; do
+    id=${e%@*}; ver=${e#*@}
+    if printf '%s\n' "$listed" | grep -q -E "^ *$id $ver \(module:"; then
+      echo "[have] gufo extension $id $ver in $name"; continue
+    fi
+    if [ "$CHECK_ONLY" = 1 ]; then echo "[MISSING] gufo extension $id $ver in $name"; return 1; fi
+    echo "[build] gufo extension $id $ver in $name (compiles on the CPU, a minute or two)"
+    podman run --rm --network host --userns=keep-id:uid=1000,gid=1000 \
+      -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" \
+      gufo extension install "$id@$ver" > "$store/build-$id.log" 2>&1 \
+      || { echo "[FAIL] gufo extension $id $ver: install failed – $store/build-$id.log" >&2; return 1; }
+    podman run --rm --userns=keep-id:uid=1000,gid=1000 \
+      -v "$store:/home/gufo/.local/share/gufo/extensions" "$target" gufo diagnose --section extensions 2>&1 \
+      | grep -q -E "^ *$id $ver \(module:" \
+      || { echo "[FAIL] gufo extension $id $ver built but gufo does not list it" >&2; return 1; }
+    echo "[have] gufo extension $id $ver in $name"
+  done
+  echo "$digest" > "$store/.image-digest"
+}
+
 if ! registry_read images; then
   fail=1
 else
   for row in "${REGISTRY_ROWS[@]}"; do
-    IFS="$REGISTRY_SEP" read -r name ref digest version version_cmd <<< "$row"
+    IFS="$REGISTRY_SEP" read -r name ref digest version version_cmd extensions <<< "$row"
     target="$ref@$digest"
     if ! podman image exists "$target" 2>/dev/null; then
       if [ "$CHECK_ONLY" = 1 ]; then
@@ -192,6 +232,7 @@ else
       continue
     fi
     echo "[have] image $name -> $target ($version)"
+    [ -n "$extensions" ] && { gufo_extensions "$name" "$target" "$digest" "$extensions" || fail=1; }
   done
 fi
 
