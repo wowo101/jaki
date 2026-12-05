@@ -12,7 +12,7 @@ client meets are in [`clients.md`](clients.md); read that first.
 | base URL | `http://<your address>:9090/v1`, the address jaki was installed with; on the machine itself too, because `127.0.0.1` answers nothing |
 | API key | any non-empty string |
 | model | `qfn` |
-| context window | 131,072 tokens |
+| context window | 196,608 tokens |
 | reasoning | yes, returned as `reasoning_content`; send `reasoning_effort` `low` or nothing, since `low` is the evaluated setting and the server's default |
 | output tokens per turn | at least 4,000, or a tool call can be lost inside the reasoning |
 | agents at once | 2; a third waits for one of them to finish |
@@ -37,7 +37,7 @@ model ids and context windows always match what is served. The provider, in
       "api": "openai-completions",
       "apiKey": "none",
       "models": [
-        { "id": "qfn", "contextWindow": 131072, "reasoning": true },
+        { "id": "qfn", "contextWindow": 196608, "reasoning": true },
         { "id": "qwen3.5-4b", "contextWindow": 16384 }
       ]
     }

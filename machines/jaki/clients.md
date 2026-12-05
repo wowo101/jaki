@@ -29,7 +29,7 @@ gets `404`, so a misconfigured client fails at once and never gets another model
 
 | model | for | context | at once | the server sets |
 |---|---|--:|---|---|
-| `qfn` | chat, drafting, long documents, tool calls, images in | 131,072 | 2 | reasoning effort `low`; temperature 1.0, top_p 0.95, top_k 20 |
+| `qfn` | chat, drafting, long documents, tool calls, images in | 196,608 | 2 | reasoning effort `low`; temperature 1.0, top_p 0.95, top_k 20 |
 | `qwen3.5-4b` | short mechanical jobs: tagging, cleanup, extraction | 16,384 | 1 | thinking off; a system message only as the first message |
 | `zimage` | an image from a prompt | – | 1 | 8 steps, CFG scale 1.0 |
 | `deepdml/faster-whisper-large-v3-turbo-ct2` | a transcript, German or English | – | – | – |
@@ -76,7 +76,7 @@ Not served: embeddings, reranking, `/v1/completions`, and Anthropic's `/v1/messa
 
 | you see | because | do |
 |---|---|---|
-| a long wait on the first request | nothing loads until asked: `qfn` takes 60–80 s; `zimage` about 45 s once it has unloaded, a minute after its last image | set a client timeout of several minutes; the router holds a request up to 30 minutes for a load |
+| a long wait on the first request | nothing loads until asked: `qfn` takes 60–80 s; `zimage` about 45 s for its first image | set a client timeout of several minutes; the router holds a request up to 30 minutes for a load |
 | `429` | 16 requests already waiting for `qfn`, or more than 10 in flight to another model | back off and retry |
 | `503` with `"type": "server_busy"` on an image | the image would not fit beside what is running; the message says how much memory is free | retry once the other work finishes |
 | a slow answer from `qwen3.5-4b`, now and then a `5xx` | the small model pauses while an image generates; a request in that time waits for the image and a reload, and one arriving in the instant it unloads is cut | retry a `5xx`, up to three times |

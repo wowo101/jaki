@@ -140,7 +140,7 @@ models:
       ${env.HATCH_IMG_GUFO_RUNTIME}
       gufo serve --host 127.0.0.1 --port ${PORT} llm
       --model /models/exl3/flash-next-exl3-4bpw
-      --served-model-name qfn --context 131072 --sessions 2
+      --served-model-name qfn --context 196608 --sessions 2
       --cache-ram-bytes 4294967296 --max-pending-per-client 16 --max-connections 24
       --speculative mtp
       --mmproj /models/Qwen3.8-Flash-Next-mmproj-BF16.gguf
@@ -197,17 +197,15 @@ models:
   # (/sdapi/v1) and its own async queue (/sdcpp/v1). Note sd-server spells the bind
   # --listen-port, not --port. Turbo wants cfg-scale 1.0 and no negative prompt.
   #
-  # ttl 60: the image server leaves a minute after its last image, so its ~10 GiB is held only
-  # while images are being asked for. Kept warm 15 minutes, it sat beside gufo 0.35.0, the 4B and a
-  # qmd search under maxload and the box ran down to 3.3 GiB free (WORK/model-serving.md,
-  # 2026-11-20). An image gesture can afford the reload; the resident and the delegate cannot
-  # afford a request that waits on one, so they keep ttl 0.
+  # ttl 0: loaded by the first image and kept. Maxload on 2026-12-05 counted it drawing beside the
+  # resident at a 196k window, the 4B and a qmd search, and the box kept 10.4 GiB free. The guard
+  # unloads it when another load needs the room, and hatch-pressure-watch below 8 GiB.
   zimage:
     name: "Z-Image-Turbo – local image generation"
     description: >-
       Turns a written prompt into an illustration on the box. Concept imagery and essay
       material, not diagrams – diagrams are better code-rendered.
-      Costs seconds per image and ~10 GiB while loaded; unloads a minute after the last image.
+      About 30 seconds an image, ~45 for the first while it loads; ~10 GiB once loaded.
     # hatch-image-front starts sd-server on a port of its own and proxies ${PORT} to it, so
     # that before each generation it can pause the delegate (see its header). The guard still
     # sizes the three weight files from the arguments after `--`.
@@ -226,7 +224,7 @@ models:
     # readiness probe never turns green and every request queues into healthCheckTimeout.
     checkEndpoint: /
     unlisted: true              # reached by its id at /v1/images/generations; Open WebUI has no image generation configured
-    ttl: 60
+    ttl: 0
 
 
   # ── speech in and speech out ───────────────────────────────────────────────────────
@@ -305,9 +303,9 @@ groups:
   # deliberately unused, because it fires a GET / at each named model and speaches serves no `/`
   # with the UI off – it would log an error on every router start for a load that worked.
   #
-  # MEASURED, and the state matters more than the number. The chat model alone sits at 89.2 GiB
-  # GTT with the 131k window; one 1024x1024 image peaks at 106, and everything loaded and busy
-  # at once peaked at 114.6 with 1.1 GiB available (maxload, 2026-10-05). The 4B pauses for
+  # MEASURED, and the state matters more than the number. The chat model alone sits at 82.9 GiB
+  # GTT with the 196k window, and everything loaded and busy at once peaked at 107.7 with 10.4 GiB
+  # available (maxload, 2026-12-05). The 4B pauses for
   # each image, the front refuses an image the box has no room for, and the pressure watcher
   # unloads an idle zimage below 8 GiB (engine/infra/model-serving/README.md, *The admission
   # guard*). The full table and its caveats: engine/models.toml [models.zimage].note, which is

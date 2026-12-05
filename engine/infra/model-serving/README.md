@@ -24,7 +24,7 @@ Loading one never unloads another, so entries accumulate as they are asked for a
 |---|---|---|---|---|
 | `qfn` | the chat model: chat, drafting, long documents, images in; gufo in a podman container, serving turboderp's EXL3 checkpoint through a compiled extension | 81 GiB | yes | never, once loaded |
 | `qwen3.5-4b` | the small model: short mechanical jobs such as tagging or transcript cleanup | 3 GB | no | never, once loaded |
-| `zimage` | the image model: Z-Image-Turbo through `sd-server` | 11 GB | no | a minute after its last image |
+| `zimage` | the image model: Z-Image-Turbo through `sd-server` | 11 GB | no | never; the guard and the pressure watcher unload it when the box needs the room |
 | `speech` | transcription and speech synthesis: speaches on the CPU | 2 GB | no | never, once started |
 
 
@@ -38,13 +38,13 @@ first request for it (see *After a boot*).
 The three entries other than `qfn` are `unlisted`. That keeps them out of every model picker,
 and a client still reaches them by id. The chat surface therefore shows one model.
 
-**Memory.** Against the GPU's 124 GiB, with the chat model at its 131,072-token window and two
+**Memory.** Against the GPU's 124 GiB, with the chat model at its 196,608-token window and two
 sessions (measured 2026-12-05, gufo 0.40.0):
 
 | state | GPU memory (GTT, GiB) | MemAvailable (GiB) |
 |---|--:|--:|
-| chat model alone, at ready | 79.4–81.3 | – |
-| every model busy at once: a ~118k-token request on each session, the small model, a search and an image | – | 11.1–12.9 at the lowest |
+| chat model alone, at ready | 82.9 | 36.4 |
+| every model busy at once: a ~177k-token request on each session, the small model, a search and an image | 107.7 at the peak | 10.4 at the lowest |
 
 That run sent its image straight to sd-server. In production the image front pauses the small
 model first and admits an image only with 11.5–17 GiB plus a 4 GiB floor free.
@@ -232,7 +232,7 @@ The unit sets four things a fresh Open WebUI gets wrong:
   model; without it, a chat with native tool calling, which is every browser chat by default,
   gives the model only a list of attachments, and the model reads each through a tool, 10k characters a call. A model's own
   *Preload files* setting in the model editor overrides the default. With the whole file in the
-  context, the limit is the context window: 131k tokens on the chat model, 16k on the small
+  context, the limit is the context window: 196k tokens on the chat model, 16k on the small
   model. A larger document is cut off without an error.
 - **Sign-ins survive a restart.** `WEBUI_SECRET_KEY_FILE` puts the generated signing key in the
   volume. Open WebUI's default path is inside the container, which `--rm` discards, so each

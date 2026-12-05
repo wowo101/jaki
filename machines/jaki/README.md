@@ -39,7 +39,7 @@ Measured between 2026-09-10 and 2026-12-05 on the reference machine (chat 2026-1
 | reading a long prompt | about 1,400 tokens per second at any length |
 | one 768×1024 image | about 30 seconds |
 | speech in or out, a short sentence | under 3 seconds |
-| memory | 81 GiB of the GPU's 124 for the chat model at its 131k window; at least 11 GiB stays free with every model busy at once |
+| memory | 83 GiB of the GPU's 124 for the chat model at its 196k window; at least 10 GiB stays free with every model busy at once |
 | weights on disk | 114 GiB |
 
 ## What you need
@@ -161,9 +161,8 @@ curl -sS $JAKI/v1/audio/transcriptions \
 ```
 
 The first request to each model waits for it to load: 60 to 80 seconds for the chat model and a
-few seconds for the speech server. After that each model stays loaded, except the image model,
-which unloads a minute after its last image; the next image then takes about 45 seconds, load
-included.
+few seconds for the speech server. After that each model stays loaded; the first image takes about 45 seconds, load included,
+and later ones about 30.
 
 The chat surface has one model in its picker, a microphone button, a read-aloud button, and file
 uploads that go into the model's context whole.

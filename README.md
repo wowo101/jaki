@@ -60,7 +60,7 @@ All numbers are for the main model (Qwen3.8 Flash Next) plus specialised models 
 | Prompt processing | ~1,350–1,470 tokens per second at any length |
 | 768×1024 image | ~30 seconds |
 | Speech in or out (a short sentence) | under 3 seconds |
-| Memory use | 81 GiB of the GPU's 124 for the chat model and its 131k window; 106 at the peak with every model busy at once |
+| Memory use | 83 GiB of the GPU's 124 for the chat model and its 196k window; 108 at the peak with every model busy at once |
 | Weights on disk | 114 GiB |
 
 ## Architecture
@@ -87,7 +87,7 @@ image generates.
 
 **Why several engines.** Every model can be loaded at the same time behind the one address, so a
 chat can listen, speak and draw without unloading the model that answers. That makes memory the
-budget the whole set shares: the chat model takes about 81 of the GPU's 124 GiB. So each model is
+budget the whole set shares: the chat model takes about 83 of the GPU's 124 GiB. So each model is
 picked to fit beside the others, and each engine is picked for the model:
 
 * gufo also serves image, speech and embedding models, at full 16-bit precision. Its image
