@@ -22,7 +22,7 @@ Loading one never unloads another, so entries accumulate as they are asked for a
 
 | entry | answers | size | in `/v1/models` | unloads |
 |---|---|---|---|---|
-| `qnext` | the chat model: chat, drafting, long documents, images in; gufo in a podman container, serving turboderp's EXL3 checkpoint through a compiled extension | 81 GiB | yes | never, once loaded |
+| `qfn` | the chat model: chat, drafting, long documents, images in; gufo in a podman container, serving turboderp's EXL3 checkpoint through a compiled extension | 81 GiB | yes | never, once loaded |
 | `qwen3.5-4b` | the small model: short mechanical jobs such as tagging or transcript cleanup | 3 GB | no | never, once loaded |
 | `zimage` | the image model: Z-Image-Turbo through `sd-server` | 11 GB | no | a minute after its last image |
 | `speech` | transcription and speech synthesis: speaches on the CPU | 2 GB | no | never, once started |
@@ -35,7 +35,7 @@ flags and in `engine/lib/gpu-binaries.env`.
 Nothing preloads an entry: a freshly started router holds nothing, and each entry loads on the
 first request for it (see *After a boot*).
 
-The three entries other than `qnext` are `unlisted`. That keeps them out of every model picker,
+The three entries other than `qfn` are `unlisted`. That keeps them out of every model picker,
 and a client still reaches them by id. The chat surface therefore shows one model.
 
 **Memory.** Against the GPU's 124 GiB, with the chat model at its 131,072-token window and two
@@ -52,7 +52,7 @@ model first and admits an image only with 11.5–17 GiB plus a 4 GiB floor free.
 The chat model serves two requests at once (`--sessions 2`) with its RAM cache capped at 4 GiB.
 Four sessions ran out of memory with every model busy. gufo ends itself when a unit of work runs
 past `--stall-timeout-ms`, set to 180 s: under that load one unit ran past 60 s although nothing
-hung. The reason for each flag is in `[models.qnext.serve]` in `engine/models.toml`.
+hung. The reason for each flag is in `[models.qfn.serve]` in `engine/models.toml`.
 
 `sd-server` loads its weights on the first image request, so the image model adds about 10 GiB
 only after someone has asked for an image. gufo allocates its memory up front and holds no page
@@ -154,7 +154,7 @@ two text models – `max_tokens`, `temperature`, `reasoning_effort`, thinking of
 minutes.
 
 **Where each server logs.** The router's requests: `journalctl --user -u llama-swap`. The chat
-model, gufo in its container: `journalctl --user CONTAINER_NAME=hatch-qnext`, one
+model, gufo in its container: `journalctl --user CONTAINER_NAME=hatch-qfn`, one
 `event=completed` line per request with its prompt size, cache reuse and speed. The small model
 and the image server write `--log-file`s under `~/.local/state/llama-swap-logs/`, because
 llama-swap passes on none of a child's output. The memory watcher: `journalctl --user -u
@@ -219,7 +219,7 @@ The unit sets four things a fresh Open WebUI gets wrong:
   rejects. German speech out is `speaches-ai/piper-de_DE-thorsten-medium` with voice
   `de_DE-thorsten-medium`; Open WebUI holds one speech-out model, so switching language means
   editing those two lines.
-- **Titles and tags come from the small model.** `OPENAI_API_CONFIGS` lists `qnext` and
+- **Titles and tags come from the small model.** `OPENAI_API_CONFIGS` lists `qfn` and
   `qwen3.5-4b` as the connection's models, which replaces Open WebUI's request to `/v1/models`,
   and `TASK_MODEL_EXTERNAL=qwen3.5-4b` names the small model for those tasks. Open WebUI uses a
   task model only when it knows it, and otherwise falls back to the chat model in silence. A
@@ -394,7 +394,7 @@ and checks again. Either refusal names the `gpu-lease` holder, if there is one.
 
 **The guard decides who owns the GPU by cgroup.** A container entry runs in its container's
 cgroup and is recognised by its name in `HATCH_CHAT_CONTAINERS`; the chat model's container is
-`hatch-qnext`. A host binary runs in `llama-swap.service`'s cgroup; the small model and the
+`hatch-qfn`. A host binary runs in `llama-swap.service`'s cgroup; the small model and the
 image server do. Without these two tests the guard would take the router's own model for another
 GPU owner and refuse every later load. Before sizing a container entry, the guard removes any
 container already carrying its `--name`: the router is starting the entry, so such a container
@@ -423,7 +423,7 @@ The same applies when `hatch gpu-lease status` opens with `THE BOX HAS NO RESIDE
 `--resident stop` lease could not reload the chat model. `hatch gpu-lease restore` retries it;
 the journal says why the lease's own attempts were refused. To see what the guard decides at a
 given moment, run it by hand with a command that does nothing, on the GPU machine:
-`env HATCH_SWAP_ID=qnext hatch-serving-guard /bin/echo passed`.
+`env HATCH_SWAP_ID=qfn hatch-serving-guard /bin/echo passed`.
 
 ## Optional: TLS and a hostname
 

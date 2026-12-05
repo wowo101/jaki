@@ -227,7 +227,7 @@ cmd_start() {
   run systemctl --user start llama-swap open-webui hatch-pressure-watch || die "could not start the services; see: journalctl --user -u llama-swap -u open-webui"
   cat <<EOF
 
-  API:   $(serve_url)   (the model field is the route: qnext, qwen3.5-4b, zimage, or a speech model id)
+  API:   $(serve_url)   (the model field is the route: qfn, qwen3.5-4b, zimage, or a speech model id)
   chat:  $(webui_url)   (the first start takes 10–20 minutes before the port opens)
 EOF
 }
@@ -304,7 +304,7 @@ def speech():
         "model": "deepdml/faster-whisper-large-v3-turbo-ct2", "file": ("tide.wav", wav)}))["text"]
     return "tide" in text.lower(), f"{len(wav):,} bytes of speech, heard back as {text.strip()!r}"
 fails = 0
-for name, fn in [("chat, qnext", lambda: chat("qnext", "PELICAN")),
+for name, fn in [("chat, qfn", lambda: chat("qfn", "PELICAN")),
                  ("mechanical, qwen3.5-4b", lambda: chat("qwen3.5-4b", "CORMORANT")),
                  ("image, zimage", image),
                  ("speech out and back in", speech)]:

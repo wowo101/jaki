@@ -1,6 +1,6 @@
 # llama-swap – THE BOX'S ONE SERVING ADDRESS (:9090).
 #
-# **Status:** current (2026-09-28). Everything the box serves is here: the resident qnext,
+# **Status:** current (2026-09-28). Everything the box serves is here: the resident QFN,
 # the 4B delegate, image generation, and speech in and out. The chat surface and every
 # other client point at this one address, and there is no
 # `hatch-llama-server.service` any more – that unit retired with the 35B it served.
@@ -52,8 +52,8 @@
 # toolbox's reason – an attached `podman run` does proxy the signal. It is there so `--replace`
 # on the next start has nothing to clean up, and so the stop is bounded by a timeout we pick.
 
-healthCheckTimeout: 1800      # qnext is 104 GiB of weights; ready in 25-30 s from page cache
-                              # and 65-95 s otherwise (engine/models.toml [models.qnext.serve].note)
+healthCheckTimeout: 1800      # QFN is 104 GiB of weights; ready in 25-30 s from page cache
+                              # and 65-95 s otherwise (engine/models.toml [models.qfn.serve].note)
 logLevel: info
 startPort: 10001
 
@@ -93,7 +93,7 @@ models:
 
   # ── the resident ───────────────────────────────────────────────────────────────────
   # Qwen3.8-Flash-Next as EXL3 on gufo: the box's only large model, and the only one this file lists.
-  # Profile copied from engine/models.toml [models.qnext.serve] + .vision.
+  # Profile copied from engine/models.toml [models.qfn.serve] + .vision.
   #
   # A GUARDED GPU CONTAINER, the third launch shape in the header. gufo is a C++/HIP engine for
   # gfx1151 on ROCm 10.1 (0.40.0), shipped only as a container image, so this is a `podman run` behind
@@ -102,7 +102,7 @@ models:
   #               emits from the [[images]] row. Never a tag: the upstream rebuilds its tags.
   #   HATCH_SWAP_ID  the guard sizes a container from `resident_gib` in the registry block with
   #               this swap_id; its weight paths are container paths it cannot stat.
-  #   hatch-qnext in HATCH_CHAT_CONTAINERS (gpu-binaries.env)  the server sits in the container's
+  #   hatch-qfn in HATCH_CHAT_CONTAINERS (gpu-binaries.env)  the server sits in the container's
   #               cgroup, and without the name the guard reads it as a foreign GPU owner and
   #               refuses every other load (exit 97), and the lease headlines it as NO LEASE.
   #   cmdStop     the container runs in its own libpod scope and can outlive a router restart,
@@ -122,8 +122,8 @@ models:
   #
   # Effort is `--reasoning-effort low`, server-side like the llama.cpp serve's
   # --chat-template-kwargs was; sampling is gufo's own flags with the registry's values.
-  # The server's log is the container's: `journalctl --user CONTAINER_NAME=hatch-qnext`.
-  qnext:
+  # The server's log is the container's: `journalctl --user CONTAINER_NAME=hatch-qfn`.
+  qfn:
     name: "Qwen3.8-Flash-Next"
     description: >-
       The machine's model. Chat, search over your notes, drafting, and it reads images. About
@@ -131,7 +131,7 @@ models:
       word where a German one belongs.
     cmd: |
       ${env.HATCH_HOME}/.local/bin/hatch-serving-guard
-      /usr/bin/podman run --rm --replace --name hatch-qnext
+      /usr/bin/podman run --rm --replace --name hatch-qfn
       --network host --userns=keep-id --group-add keep-groups
       --device /dev/kfd --device /dev/dri --ulimit memlock=-1
       -v ${store}:/models:ro
@@ -140,7 +140,7 @@ models:
       ${env.HATCH_IMG_GUFO_RUNTIME}
       gufo serve --host 127.0.0.1 --port ${PORT} llm
       --model /models/exl3/flash-next-exl3-4bpw
-      --served-model-name qnext --context 131072 --sessions 2
+      --served-model-name qfn --context 131072 --sessions 2
       --cache-ram-bytes 4294967296 --max-pending-per-client 16 --max-connections 24
       --speculative mtp
       --mmproj /models/Qwen3.8-Flash-Next-mmproj-BF16.gguf
@@ -148,15 +148,15 @@ models:
       --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
       --presence-penalty 0.0 --repeat-penalty 1.0
       --cache-disk /cache --stall-timeout-ms 180000
-    cmdStop: /usr/bin/podman stop -t 30 hatch-qnext
-    # The router lets this many requests be in flight to qnext and answers 429 past it; its own
+    cmdStop: /usr/bin/podman stop -t 30 hatch-qfn
+    # The router lets this many requests be in flight to QFN and answers 429 past it; its own
     # default is 10. 18 is gufo's 2 sessions plus its 16 queued, so the router stops admitting
     # where gufo would. gufo answers 503 past --max-connections (default 16), hence 24 above:
     # 18 requests, the router's readiness polls and its idle keep-alive connections.
     concurrencyLimit: 18
     checkEndpoint: /ready
     env:
-      - "HATCH_SWAP_ID=qnext"
+      - "HATCH_SWAP_ID=qfn"
     ttl: 0                      # never unload: this is the standing resident
 
   # ── the delegate ───────────────────────────────────────────────────────────────────
@@ -321,4 +321,4 @@ groups:
     # llama-swap's `(default)`, which is created with `exclusive: true` – so loading it would
     # unload every member of this one. Membership here is what stops a dictation evicting the
     # resident; it is not a claim about memory.
-    members: [qnext, qwen3.5-4b, zimage, speech]
+    members: [qfn, qwen3.5-4b, zimage, speech]

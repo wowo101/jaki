@@ -13,7 +13,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def _send(self, b):
         b = json.dumps(b).encode(); self.send_response(200)
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
-    def do_GET(self): self._send({"running": [{"model": "zimage", "state": "ready"}, {"model": "qnext", "state": "ready"}]})
+    def do_GET(self): self._send({"running": [{"model": "zimage", "state": "ready"}, {"model": "qfn", "state": "ready"}]})
     def do_POST(self):
         open(T / "unloads", "a").write(self.path + "\n"); self._send({})
 s = http.server.HTTPServer(("127.0.0.1", 0), H); (T / "port").write_text(str(s.server_port)); s.serve_forever()
@@ -23,7 +23,7 @@ E="env HATCH_SERVE_ADDR=127.0.0.1:$(cat $T/port) HATCH_IMAGE_MARKER=$T/marker"
 res() { cat $T/unloads 2>/dev/null | tr '\n' ' '; rm -f $T/unloads; }
 expect() { if [ "$2" = "$3" ]; then echo "  ok    $1"; else echo "  FAIL  $1: got [$2], want [$3]"; fails=$((fails+1)); fi; }
 $E HATCH_PRESSURE_FLOOR_GIB=0 ./hatch-pressure-watch --once >/dev/null; expect "above the floor, nothing" "$(res)" ""
-$E HATCH_PRESSURE_FLOOR_GIB=100000 ./hatch-pressure-watch --once >/dev/null; expect "below it, zimage and not qnext" "$(res)" "/api/models/unload/zimage "
+$E HATCH_PRESSURE_FLOOR_GIB=100000 ./hatch-pressure-watch --once >/dev/null; expect "below it, zimage and not qfn" "$(res)" "/api/models/unload/zimage "
 printf '{"pid": %d, "started": 0}' $$ > $T/marker
 $E HATCH_PRESSURE_FLOOR_GIB=100000 ./hatch-pressure-watch --once >/dev/null; expect "during an image, nothing" "$(res)" ""
 rm -f $T/marker

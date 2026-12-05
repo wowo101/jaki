@@ -122,7 +122,7 @@ the lease is taken.
 
 ### The standing models are a list, in two forms
 
-On the reference machine the router on `:9090` holds both standing models, `qnext` and
+On the reference machine the router on `:9090` holds both standing models, `qfn` and
 `qwen3.5-4b`, each with `ttl: 0`. Neither has its own unit or a fixed port; llama-swap assigns
 ports at load time. [`engine/lib/gpu-binaries.env`](../../lib/gpu-binaries.env) declares them,
 in two keys that the app and `hatch-serving-guard` read:
@@ -146,7 +146,7 @@ models are not orphans, so a job that starts one must stop it itself.
 ### How the lease treats the router's models
 
 The router's processes run in one of two cgroups: a container entry in its container's
-(`HATCH_CHAT_CONTAINERS`; the chat model, in `hatch-qnext`), a host binary in
+(`HATCH_CHAT_CONTAINERS`; the chat model, in `hatch-qfn`), a host binary in
 `llama-swap.service`'s (the small model and the image server). Both are treated the same way:
 
 - **listed** in `status` and in refusals, because a holder left out of the list is invisible;

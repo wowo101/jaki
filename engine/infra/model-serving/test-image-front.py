@@ -271,7 +271,7 @@ http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()
     marker.parent.mkdir(parents=True, exist_ok=True)
     holder = subprocess.Popen(["sleep", "3"])        # left unreaped: a zombie must not hold
     marker.write_text(json.dumps({"pid": holder.pid, "started": time.time()}))
-    dt, r = guard(genv, "qnext")
+    dt, r = guard(genv, "qfn")
     check("a model not in the pause list starts at once", dt < 2.5 and "holding" not in r.stderr,
           f"{dt:.1f}s · {r.stderr.strip()[:200]}")
     dt, r = guard(genv, "qwen3.5-4b")

@@ -25,11 +25,11 @@ except `/health`). jaki sets none, because its own services call the router with
 
 The `model` field is the route. A request that names no model, or one the router does not have,
 gets `404`, so a misconfigured client fails at once and never gets another model's answer. Only
-`qnext` appears in `/v1/models`; a client reaches the others by naming them.
+`qfn` appears in `/v1/models`; a client reaches the others by naming them.
 
 | model | for | context | at once | the server sets |
 |---|---|--:|---|---|
-| `qnext` | chat, drafting, long documents, tool calls, images in | 131,072 | 2 | reasoning effort `low`; temperature 1.0, top_p 0.95, top_k 20 |
+| `qfn` | chat, drafting, long documents, tool calls, images in | 131,072 | 2 | reasoning effort `low`; temperature 1.0, top_p 0.95, top_k 20 |
 | `qwen3.5-4b` | short mechanical jobs: tagging, cleanup, extraction | 16,384 | 1 | thinking off; a system message only as the first message |
 | `zimage` | an image from a prompt | – | 1 | 8 steps, CFG scale 1.0 |
 | `deepdml/faster-whisper-large-v3-turbo-ct2` | a transcript, German or English | – | – | – |
@@ -40,9 +40,9 @@ gets `404`, so a misconfigured client fails at once and never gets another model
 
 **A request may override what the server sets.** On both text models it may set `max_tokens`,
 `temperature` and `response_format`; at temperature 0 the same build gives the same answer each
-time. On `qnext` it may also set `reasoning_effort` to `low`, `medium` or `xhigh`, either as a
+time. On `qfn` it may also set `reasoning_effort` to `low`, `medium` or `xhigh`, either as a
 top-level field or inside `chat_template_kwargs`. `minimal` counts as `low`, and `high` and
-`max` as `xhigh`. `chat_template_kwargs: {"enable_thinking": false}` turns `qnext`'s thinking
+`max` as `xhigh`. `chat_template_kwargs: {"enable_thinking": false}` turns `qfn`'s thinking
 off. The server's sampling values are the model card's; two alternatives were measured and did
 worse (`[rejected.presence_penalty]` and `[rejected.low_temperature]` in `engine/models.toml`).
 
@@ -52,9 +52,9 @@ answer without the reasoning. Sending earlier turns back with or without their
 `reasoning_content` makes no difference to speed: either way the whole conversation is read from
 cache.
 
-**`qnext` answers two requests at once**, though two at once finish no sooner than one after the other; one alone writes about 60 tokens a second. Up to 16 more wait in one queue, first come, first served, whoever sent them: the engine sees
-every request as coming from the router. Beyond that, `qnext` answers `429`, and so does the router past 18 requests in flight to
-`qnext` or 10 to any other model. How this plays out for chat, agent runs and batch
+**`qfn` answers two requests at once**, though two at once finish no sooner than one after the other; one alone writes about 60 tokens a second. Up to 16 more wait in one queue, first come, first served, whoever sent them: the engine sees
+every request as coming from the router. Beyond that, `qfn` answers `429`, and so does the router past 18 requests in flight to
+`qfn` or 10 to any other model. How this plays out for chat, agent runs and batch
 jobs: *Sharing it* in the [guide](README.md).
 
 ## What is served, and what is not
@@ -66,7 +66,7 @@ jobs: *Sharing it* in the [guide](README.md).
 | `/v1/audio/transcriptions` | multipart upload; `model` is a form field |
 | `/v1/audio/speech` | `model`, `voice`, `input`, `response_format` |
 | `/v1/audio/voices?model=<id>` | the voices of one speech model; without `model` it cannot be routed |
-| `/v1/models` | `qnext` only |
+| `/v1/models` | `qfn` only |
 | `/running` | what is loaded now; the readiness check |
 | `/health` | that the router is up, whatever it holds; never a readiness check |
 
@@ -76,8 +76,8 @@ Not served: embeddings, reranking, `/v1/completions`, and Anthropic's `/v1/messa
 
 | you see | because | do |
 |---|---|---|
-| a long wait on the first request | nothing loads until asked: `qnext` takes 60–80 s; `zimage` about 45 s once it has unloaded, a minute after its last image | set a client timeout of several minutes; the router holds a request up to 30 minutes for a load |
-| `429` | 16 requests already waiting for `qnext`, or more than 10 in flight to another model | back off and retry |
+| a long wait on the first request | nothing loads until asked: `qfn` takes 60–80 s; `zimage` about 45 s once it has unloaded, a minute after its last image | set a client timeout of several minutes; the router holds a request up to 30 minutes for a load |
+| `429` | 16 requests already waiting for `qfn`, or more than 10 in flight to another model | back off and retry |
 | `503` with `"type": "server_busy"` on an image | the image would not fit beside what is running; the message says how much memory is free | retry once the other work finishes |
 | a slow answer from `qwen3.5-4b`, now and then a `5xx` | the small model pauses while an image generates; a request in that time waits for the image and a reload, and one arriving in the instant it unloads is cut | retry a `5xx`, up to three times |
 | `upstream command exited prematurely` | a model could not start: missing files, or no memory | `./jaki check`, then the logs in the guide |
@@ -98,13 +98,13 @@ jaki = OpenAI(base_url="http://<your address>:9090/v1", api_key="none", timeout=
 
 # chat; the reasoning is beside the answer
 r = jaki.chat.completions.create(
-    model="qnext", messages=[{"role": "user", "content": "Name three knots."}])
+    model="qfn", messages=[{"role": "user", "content": "Name three knots."}])
 print(r.choices[0].message.content)
 print(getattr(r.choices[0].message, "reasoning_content", None))
 
 # streaming
 for chunk in jaki.chat.completions.create(
-        model="qnext", stream=True,
+        model="qfn", stream=True,
         messages=[{"role": "user", "content": "Describe a harbour in one line."}]):
     delta = chunk.choices[0].delta
     print(delta.content or "", end="", flush=True)
@@ -123,7 +123,7 @@ print(r.choices[0].message.content)
 # an image in: a data URL in the message
 import base64
 png = base64.b64encode(open("page.png", "rb").read()).decode()
-r = jaki.chat.completions.create(model="qnext", messages=[{"role": "user", "content": [
+r = jaki.chat.completions.create(model="qfn", messages=[{"role": "user", "content": [
     {"type": "text", "text": "What does this page say?"},
     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{png}"}}]}])
 
@@ -142,7 +142,7 @@ print(text.text)
 
 ## Tool calls
 
-Both text models return OpenAI-shaped `tool_calls` when given `tools`. Use `qnext`. It reasons
+Both text models return OpenAI-shaped `tool_calls` when given `tools`. Use `qfn`. It reasons
 before it calls a tool, and if `max_tokens` runs out during that reasoning, the response ends
 with `finish_reason: "length"` and no call, so give a tool-calling turn at least 4,000 tokens.
 `qwen3.5-4b` also returns calls, but nobody has measured how well it picks a tool or fills in
@@ -150,7 +150,7 @@ the arguments.
 
 ## What to expect of the answers
 
-`qnext`'s German is weak. At the server's reasoning effort, one German answer in five carried a
+`qfn`'s German is weak. At the server's reasoning effort, one German answer in five carried a
 Chinese word in place of a German one; at other efforts it has not been measured. English is
 unaffected, and speech in and out work in both languages.
 

@@ -44,7 +44,7 @@ once, so a mismatch means the pin has changed or the file is damaged. It is rena
 upstream file, curl 8.22 returns success having written nothing, and the working file would end
 up under a name nothing loads. Upstream quantisers replace files in place under the same name,
 so a pinned size can stop matching. A row's `revision` fetches from that Hub commit instead of
-`main`; the rows of qnext's EXL3 checkpoint set it, because its repository keeps each bit width
+`main`; the rows of QFN's EXL3 checkpoint set it, because its repository keeps each bit width
 on a branch of its own.
 
 **A download that cannot succeed gives up.** A permanent HTTP error leaves nothing to resume,

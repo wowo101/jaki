@@ -37,7 +37,7 @@ export HATCH_GPU_HOST="$(uname -n)"
 export HATCH_ROUTER_UNIT="gpu-lease-test-router.service"
 export HATCH_ROUTER_ADDR="127.0.0.1:1"
 # EMPTY, deliberately. Left unset, the verb falls through to engine/lib/gpu-binaries.env
-# and the box's real ids (`qnext qwen3.5-4b`) appear in this harness's output – which is
+# and the box's real ids (`qfn qwen3.5-4b`) appear in this harness's output – which is
 # how a test starts asserting against production configuration without anyone deciding to.
 # A test that wants the router-held shape sets this itself, for its own scope.
 export HATCH_ROUTER_RESIDENTS=""

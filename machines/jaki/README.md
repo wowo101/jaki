@@ -22,14 +22,14 @@ expands to *just another KI*, KI being the German for AI. Lowercase, always.
 
 | ask for | you get | runs on |
 |---|---|---|
-| `qnext` | chat, drafting, long documents, and it reads images | GPU |
+| `qfn` | chat, drafting, long documents, and it reads images | GPU |
 | `qwen3.5-4b` | short mechanical jobs – tagging, cleaning up a transcript – fast and shallow | GPU |
 | `zimage` | an image from a written prompt | GPU |
 | `deepdml/faster-whisper-large-v3-turbo-ct2` | a transcript of an audio file, German or English | CPU |
 | `speaches-ai/Kokoro-82M-v1.0-ONNX` | English speech from text | CPU |
 | `speaches-ai/piper-de_DE-thorsten-medium` | German speech from text | CPU |
 
-The chat surface lists only `qnext`. A program reaches the other five by naming them.
+The chat surface lists only `qfn`. A program reaches the other five by naming them.
 
 Measured between 2026-09-10 and 2026-12-05 on the reference machine (chat 2026-12-05):
 
@@ -124,7 +124,7 @@ surface takes 10 to 20 minutes on its first start, and its port stays closed unt
 Then open `http://<your address>:3000` and **create the first account, which becomes the
 admin.** Sign-up stays open for other people on your network; their accounts wait for an admin to
 approve them. An approved user sees no model until an admin grants access to it: in Admin
-Settings, under Models, open `qnext` and make it public or give it to a group. That setting is
+Settings, under Models, open `qfn` and make it public or give it to a group. That setting is
 kept in the chat surface's database and survives restarts.
 
 That is the whole install. There is nothing to configure in the browser. `jaki status` shows
@@ -144,7 +144,7 @@ standing for `http://<your address>:9090`:
 ```bash
 # text
 curl -sS $JAKI/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"model":"qnext","messages":[{"role":"user","content":"Name three knots."}]}'
+  -d '{"model":"qfn","messages":[{"role":"user","content":"Name three knots."}]}'
 
 # an image – count the decoded bytes, because an empty result is still a 200
 curl -sS $JAKI/v1/images/generations -H 'Content-Type: application/json' \
@@ -181,14 +181,14 @@ jaki serves a few people taking turns, or one agent run with some chat beside it
 
 | model | answers at once | when it is busy |
 |---|---|---|
-| `qnext` | 2, though two at once finish no sooner than one after the other (one alone: about 60 tokens a second) | up to 16 more requests wait; further ones are turned away |
+| `qfn` | 2, though two at once finish no sooner than one after the other (one alone: about 60 tokens a second) | up to 16 more requests wait; further ones are turned away |
 | `qwen3.5-4b` | 1 | up to 9 more wait; further ones are turned away |
 | `zimage` | 1, about 30 seconds an image | up to 9 more wait; further ones are turned away |
 | speech models, through `speaches` | not measured | up to 10 at a time, shared by all three; further ones are turned away |
 
 **A request that is turned away gets HTTP status `429`, Too Many Requests.** Nothing was queued
 for it: the program has to wait and send it again. The router counts the requests being
-answered and the ones waiting together, and allows 18 of them for `qnext`, 10 for `qwen3.5-4b`, 10 for `zimage`,
+answered and the ones waiting together, and allows 18 of them for `qfn`, 10 for `qwen3.5-4b`, 10 for `zimage`,
 and 10 for the three speech models together; [`clients.md`](clients.md) lists every status a program can meet.
 
 - **Everyone shares one queue.** Requests wait first come, first served, whoever sent them. The
@@ -201,7 +201,7 @@ and 10 for the three speech models together; [`clients.md`](clients.md) lists ev
 - **Agent runs.** A run with sub-agents fills both places (see [`agents.md`](agents.md)). Chat
   then waits behind the run's requests: in one measured run, short requests waited 40 to 230
   seconds behind long prompts. Run one agent run at a time.
-- **Batch jobs.** Send mechanical work to `qwen3.5-4b`. A batch on `qnext` takes both places
+- **Batch jobs.** Send mechanical work to `qwen3.5-4b`. A batch on `qfn` takes both places
   from everyone else.
 - **Long conversations.** A conversation the memory cache no longer holds comes back from the
   disk cache in under a second. After an agent harness compacts a conversation, its start has
@@ -258,7 +258,7 @@ every edit.
 | `speaches-models` exits with a permission error on its cache | the `speaches-hf-cache` volume is not owned by the container's user; `podman unshare chown -R 1000:1000 "$(podman volume inspect speaches-hf-cache --format '{{.Mountpoint}}')"`, then run it again |
 
 Logs: `journalctl --user -u llama-swap`, `journalctl --user -u open-webui`, the chat model's
-engine `journalctl --user CONTAINER_NAME=hatch-qnext`, the memory watcher `journalctl --user -u
+engine `journalctl --user CONTAINER_NAME=hatch-qfn`, the memory watcher `journalctl --user -u
 hatch-pressure-watch`, and for the weights `~/.local/share/box-model-eval/download.log`. The
 small model and the image server log to `~/.local/state/llama-swap-logs/`.
 

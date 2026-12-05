@@ -146,11 +146,11 @@ def probe_schema(model):
 
 
 if __name__ == "__main__":
-    which = sys.argv[1:] or ["qnext", "qwen3.5-4b"]
+    which = sys.argv[1:] or ["qfn", "qwen3.5-4b"]
     for model in which:
         print(model)
         probe_max_tokens(model)
         probe_temperature(model)
-        if model == "qnext":
+        if model == "qfn":
             probe_effort(model)
         probe_schema(model)

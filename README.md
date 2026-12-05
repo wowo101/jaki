@@ -42,7 +42,7 @@ waiting for the chat model are answered first come, first served, whoever sent t
 
 | model | job | answers at once | when it is busy |
 |---|---|---|---|
-| `qnext` | chat, drafting, long documents, reading images, agent runs | 2, at about 40 tokens a second each (one alone: about 60) | up to 16 more requests wait; further ones are turned away |
+| `qfn` | chat, drafting, long documents, reading images, agent runs | 2, at about 40 tokens a second each (one alone: about 60) | up to 16 more requests wait; further ones are turned away |
 | `qwen3.5-4b` | short mechanical jobs: tagging, cleaning up a transcript | 1 | up to 9 more wait; further ones are turned away |
 | `zimage` | an image from a written prompt | 1, about 30 seconds an image | up to 9 more wait; further ones are turned away |
 | speech models, through `speaches` | Whisper for transcripts of German or English audio; Kokoro for English speech, Piper for German | not measured | up to 10 at a time, shared by all three; further ones are turned away |

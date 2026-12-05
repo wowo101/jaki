@@ -279,7 +279,9 @@ while read -r u; do
     tok=${tok#path=}
     case "$tok" in 'argv[]='*) tok=${tok#'argv[]='} ;; esac
     [ -f "$tok" ] || continue
-    if grep -qE "$GPU_BINS" "$tok" 2>/dev/null; then
+    # -I: only a wrapper script can name a GPU binary inside it (a binary run directly is in
+    # $es, matched above), and reading a large executable end to end took ~2 s per unit.
+    if grep -qIE "$GPU_BINS" "$tok" 2>/dev/null; then
       drivers="$drivers $u"
       break
     fi

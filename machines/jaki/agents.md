@@ -11,7 +11,7 @@ client meets are in [`clients.md`](clients.md); read that first.
 | provider type | OpenAI-compatible chat completions |
 | base URL | `http://<your address>:9090/v1`, the address jaki was installed with; on the machine itself too, because `127.0.0.1` answers nothing |
 | API key | any non-empty string |
-| model | `qnext` |
+| model | `qfn` |
 | context window | 131,072 tokens |
 | reasoning | yes, returned as `reasoning_content`; send `reasoning_effort` `low` or nothing, since `low` is the evaluated setting and the server's default |
 | output tokens per turn | at least 4,000, or a tool call can be lost inside the reasoning |
@@ -37,7 +37,7 @@ model ids and context windows always match what is served. The provider, in
       "api": "openai-completions",
       "apiKey": "none",
       "models": [
-        { "id": "qnext", "contextWindow": 131072, "reasoning": true },
+        { "id": "qfn", "contextWindow": 131072, "reasoning": true },
         { "id": "qwen3.5-4b", "contextWindow": 16384 }
       ]
     }
@@ -50,7 +50,7 @@ The defaults, thinking level and compaction, in `~/.pi/agent/settings.json`:
 ```json
 {
   "defaultProvider": "jaki",
-  "defaultModel": "qnext",
+  "defaultModel": "qfn",
   "defaultThinkingLevel": "low",
   "compaction": {
     "reserveTokens": 16384,
@@ -72,7 +72,7 @@ editor over ACP.
 
 **Compaction.** Pi compacts the conversation when it reaches the context window minus
 `reserveTokens`, and gives the summary it writes 80 % of the reserve, reasoning included. On
-`qnext` the reserve is Pi's default, 16,384: compaction starts near 115k tokens and the summary
+`qfn` the reserve is Pi's default, 16,384: compaction starts near 115k tokens and the summary
 gets about 13k. A smaller reserve starves the summary; at 3,072 it got 2,457 tokens, ran out,
 and Pi kept no summary, so the next request overflowed the window and ended the run. The small
 model needs its own reserve under `modelOverrides`, keyed by provider and model id: 16,384 is
@@ -83,7 +83,7 @@ jaki reads earlier turns from cache whether or not the harness sends their reaso
 A run without a terminal:
 
 ```bash
-pi --model jaki/qnext -p "<your question>" < /dev/null
+pi --model jaki/qfn -p "<your question>" < /dev/null
 ```
 
 Without `< /dev/null`, Pi waits on the open standard input and the run never finishes.
@@ -100,5 +100,5 @@ children the same system prompt and put what differs in the task.
   29.9 s in parallel against 29.1 s one after another, and four in 54.5 s against 54.1 s, so
   running them at once gains nothing.
 - **Send mechanical work to the small model by name.** Nothing picks a model for you. A sub-task
-  that needs no reasoning names `qwen3.5-4b`, which reads about a quarter faster than `qnext`,
-  writes at about the same speed, and leaves `qnext`'s two places free.
+  that needs no reasoning names `qwen3.5-4b`, which reads about a quarter faster than `qfn`,
+  writes at about the same speed, and leaves `qfn`'s two places free.
