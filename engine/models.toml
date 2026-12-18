@@ -129,7 +129,7 @@ changes  = "The one model the box has, and it answers everything: a quick questi
   max_tokens     = 32768
   reasoning      = true      # Pi's per-model flag; `jaki client-config pi` copies it
   compaction     = { reserve_tokens = 16384, keep_recent_tokens = 20000 }   # Pi's defaults, set globally in Pi's settings
-  evidence = "The reserve sets two things. Pi compacts once the context passes the window minus the reserve, and it gives the compaction summary 80% of the reserve as its token budget, reasoning included. A 3,072 reserve fails on QFN: near the window Pi caps each reply at the window minus its own estimate of the prompt, which reached 1 token at ~62k, and the emergency compaction's summary then ran out of its 2,457 tokens at medium thinking, so Pi kept no summary and the next request exceeded the window (WORK/research-agents.md, 2026-10-05). At 16,384 the summary has 13,107 tokens. The context window is the served --context, so it is honest."
+  evidence = "The reserve sets when Pi compacts: once the context passes the window minus the reserve, 180,224 tokens here. It does not size the summary (Pi 1.4.0, #9512): the compaction summary asks for the model's output limit, 32,768, clamped like every reply to the room the window leaves – the window minus Pi's estimate of the input minus a margin of 15 % of the input or 4,096 tokens, whichever is larger, or only the 4,096 when that leaves less than 32,768 (Pi 1.10.0 compaction.js and pi-ai simple-options.js, read 2026-12-12). Keep the reserve well above one reply: a 3,072 reserve on QFN let Pi cap replies at 1 token near ~62k, and the emergency compaction kept no summary, so the next request exceeded the window (WORK/research-agents.md, 2026-10-05). The context window is the served --context, so it is honest."
 
 [models.qwen4b]
 role     = "delegate"
@@ -253,6 +253,7 @@ changes  = "You can talk to the box and it can talk back. The microphone button 
   container = "speaches"
   note     = "WHISPER__TTL is speaches' own idle unload and is left at its 300 s default: the container stands (llama-swap `ttl: 0`) so the address always answers, while the ~1.6 GiB whisper model comes and goes underneath it. Health is `/health`, which llama-swap's default checkEndpoint already uses – unlike sd-server, this one serves it. `/v1/audio/voices` exists on both sides – llama-swap dispatches it as a GET with the model in the query string, and speaches answers it – but Open WebUI calls it with NO model parameter, so that call fails through the router and its voice dropdown falls back to OpenAI's own names, which speaches rejects. Type the voice rather than picking it."
 
+
 # ─────────────────────────────────────────────────────────────────────────────────────
 # THE BINARIES. The three upstream releases this repo does not carry and cannot build: the
 # serving engine, the router in front of it, and the image server. `serving-binaries.sh`
@@ -327,7 +328,7 @@ note    = "Tag 0.40.0 carried this digest on 2026-12-05 (built 2026-12-03), 0.66
 
 # ─────────────────────────────────────────────────────────────────────────────────────
 # THE WEIGHTS. One row per file in the box's weights store (<models>/gguf, which holds the EXL3
-# checkpoint as well as the GGUFs), and the only home for a byte size or a digest.
+# checkpoint, the GGUFs and the transformers directories), and the only home for a byte size or a digest.
 # `engine/infra/model-store/download-candidates.sh` renders its manifest from these rows at
 # every boot and holds nothing of its own.
 #
@@ -335,7 +336,7 @@ note    = "Tag 0.40.0 carried this digest on 2026-12-05 (built 2026-12-03), 0.66
 #
 #   serving   the deployed configuration loads it. This set IS the omni-modal package's
 #             weights – a machine that has these files and the configuration in this repo
-#             serves text, the delegate, images and vision. Fetched if missing.
+#             serves text, the delegate, images, vision and speech to text. Fetched if missing.
 #   archived  on the box and nothing loads it. NEVER fetched. Retired models keep their
 #             weights (2026-09-08) so a re-test costs no download, but a fresh box
 #             must not spend 600 GB of metered uplink acquiring them, and deleting one here
@@ -610,6 +611,7 @@ verify_always = true
 state  = "serving"
 for    = "zimage"
 note   = "FLUX's autoencoder, which Z-Image reuses. NOT from black-forest-labs: that repo is gated and resolve/main 401s without a click-through, which cost the boot service six hours of retries on 2026-08-22. This mirror's sha256 matches across three independent mirrors, and it is the one row whose hash is checked after every pull rather than only its size – a re-upload at the same byte count is invisible to a size check, and the provenance is a third party."
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────────────

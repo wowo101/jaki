@@ -121,7 +121,7 @@ do not.
 | [faster-whisper large-v3-turbo](https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2) | `faster-whisper-large-v3-turbo-ct2` | speech to text |
 | [Kokoro](https://huggingface.co/speaches-ai/Kokoro-82M-v1.0-ONNX) | `Kokoro-82M-v1.0-ONNX` | English speech |
 | [Piper, Thorsten voice](https://huggingface.co/speaches-ai/piper-de_DE-thorsten-medium) | `de_DE-thorsten-medium` | German speech |
-| [Open WebUI](https://github.com/open-webui/open-webui) | `v0.13.4` | the chat surface |
+| [Open WebUI](https://github.com/open-webui/open-webui) | `v0.14.2` | the chat surface |
 <!-- versions: end -->
 
 ## Further documents

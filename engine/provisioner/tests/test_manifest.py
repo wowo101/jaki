@@ -28,6 +28,17 @@ class TestManifest(unittest.TestCase):
             self.assertEqual(m.data["gitBinaryPath"], "{git_bin}")
             self.assertEqual(m.outputs, ["main.js"])
 
+    def test_agent_rule_is_read_and_must_be_a_non_empty_string(self):
+        """An empty or non-string rule would switch the doctor check off, or crash it."""
+        base = 'kind = "plugin"\nid = "pg"\n'
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "provision.toml").write_text(base + 'agent_rule = "<!-- hatch:pg -->"\n')
+            self.assertEqual(load_manifest(Path(d)).agent_rule, "<!-- hatch:pg -->")
+            for bad in ('agent_rule = ""\n', 'agent_rule = ["x"]\n'):
+                (Path(d) / "provision.toml").write_text(base + bad)
+                with self.assertRaises(ValueError, msg=bad):
+                    load_manifest(Path(d))
+
     def test_bad_kind(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "provision.toml").write_text('kind = "widget"\n')

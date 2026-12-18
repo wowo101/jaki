@@ -20,8 +20,8 @@
 # THE IMAGE IS PINNED TO A RELEASE TAG on the ExecStart line, its only home: `jaki` and
 # `owui-bringup` read it from there. How to bump it: README.md, "Open WebUI's settings".
 #
-# FILE UPLOADS GO INTO THE CONTEXT WHOLE, three variables together. The two RAG_* / BYPASS_*
-# variables stop Open WebUI chunking, embedding and retrieving top-k, which silently truncates
+# FILE UPLOADS GO INTO THE CONTEXT WHOLE, three variables together. BYPASS_EMBEDDING_AND_RETRIEVAL
+# and RETRIEVAL_FULL_CONTEXT stop Open WebUI chunking, embedding and retrieving top-k, which silently truncates
 # what the model sees. DEFAULT_MODEL_METADATA turns on each model's "Preload files"
 # (capabilities.file_context): since 0.13.1 it is off for chats with native function calling,
 # which is every browser chat by default, and the model then gets only a list of attachments and reads each one through a tool, 10k
@@ -33,6 +33,13 @@
 # WEBUI_SECRET_KEY_FILE, by default /app/backend/.webui_secret_key, which `--rm` throws away,
 # so each restart would make a new key and sign everyone out. Two-factor secrets are encrypted
 # with the same key, so a backup of the database needs this file beside it.
+#
+# WEBUI_URL IS THE ONE PLAIN-HTTP ADDRESS A SIGN-IN SURVIVES AT. Open WebUI renews the browser's
+# 15-minute access token only for a same-origin request (utils/sessions.py same_origin). Over
+# plain HTTP browsers send no Sec-Fetch-Site, so the page's Origin must equal WEBUI_URL exactly,
+# and any other address for the same machine signs the user out after 15 minutes. HTTPS pages
+# pass on Sec-Fetch-Site. HATCH_WEBUI_URL is the serving address unless the machine's toml names
+# `[endpoints].webui_url` (engine/provisioner/resolve.py).
 #
 # THIS FILE IS THE CONFIGURATION. `ENABLE_PERSISTENT_CONFIG=False` stops Open WebUI reading
 # its own database for settings: `Config.get` returns the value derived from the environment
@@ -86,7 +93,7 @@ ExecStartPre=-/usr/bin/podman rm -f open-webui
 # Single-quoted so systemd passes the JSON's double quotes through.
 # Its `model_ids` replace Open WebUI's request to /v1/models with this list, so the small model,
 # which the router keeps out of /v1/models, becomes known to Open WebUI and can be the task model
-# (TASK_MODEL_EXTERNAL, for titles and tags; Open WebUI uses a task model only when it knows it,
+# (SYSTEM_MODEL_EXTERNAL, for titles and tags; Open WebUI uses a task model only when it knows it,
 # and otherwise falls back to the chat model in silence). A model with no entry in Open WebUI's
 # database is shown to admins only, so users never see the small model (2026-10-05).
 # ENABLE_FOLLOW_UP_GENERATION=False: follow-up suggestions are one more request to the chat model
@@ -100,7 +107,7 @@ ExecStart=/usr/bin/podman run --rm --name open-webui \
   -e OPENAI_API_BASE_URLS=${HATCH_SERVE_URL} \
   -e OPENAI_API_KEYS=hatch-local \
   -e 'OPENAI_API_CONFIGS={"0":{"provider":"llama.cpp","model_ids":["qfn","qwen3.5-4b"]}}' \
-  -e TASK_MODEL_EXTERNAL=qwen3.5-4b \
+  -e SYSTEM_MODEL_EXTERNAL=qwen3.5-4b \
   -e ENABLE_OLLAMA_API=False \
   -e ENABLE_PERSISTENT_CONFIG=False \
   -e ENABLE_FOLLOW_UP_GENERATION=False \
@@ -108,7 +115,7 @@ ExecStart=/usr/bin/podman run --rm --name open-webui \
   -e WEBUI_AUTH=True \
   -e ENABLE_SIGNUP=True \
   -e BYPASS_EMBEDDING_AND_RETRIEVAL=True \
-  -e RAG_FULL_CONTEXT=True \
+  -e RETRIEVAL_FULL_CONTEXT=True \
   -e 'DEFAULT_MODEL_METADATA={"capabilities":{"file_context":true}}' \
   -e WEBUI_URL=${HATCH_WEBUI_URL} \
   -e AUDIO_STT_ENGINE=openai \
@@ -121,7 +128,7 @@ ExecStart=/usr/bin/podman run --rm --name open-webui \
   -e AUDIO_TTS_MODEL=speaches-ai/Kokoro-82M-v1.0-ONNX \
   -e AUDIO_TTS_VOICE=af_heart \
   -e AUDIO_TTS_API_KEY=hatch-local \
-  ghcr.io/open-webui/open-webui:v0.13.4
+  ghcr.io/open-webui/open-webui:v0.14.2
 ExecStop=/usr/bin/podman stop -t 20 open-webui
 Restart=on-failure
 RestartSec=15

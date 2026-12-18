@@ -3,6 +3,10 @@
 #
 #   download-candidates               fetch every `serving` file that is missing or short
 #   download-candidates --check    compare the store to the manifest, download nothing
+#   download-candidates [--check] --only PREFIX
+#                                  only the rows whose `file` starts with PREFIX, and no scan for
+#                                  undeclared files; how a machine that runs one model fetches it
+#                                  (the transcriber's setup-transcribe2.sh)
 #
 # THE MANIFEST LIVES IN THE REGISTRY, in `[[weights]]`, and nothing is repeated here. Each row
 # names a file, where it comes from, its exact byte size and – where it is known – its digest.
@@ -30,9 +34,10 @@
 # is this file's own name. Both are the same script.
 set -uo pipefail
 
-# The store is <models>/gguf; it holds the EXL3 checkpoint as well as the GGUFs. MODELS_DIR (shared with other tools) points at <models>, so append
-# /gguf – don't use it as the store directly.
-STORE="${MODELS_DIR:-$HOME/.local/share/models}/gguf"
+# The store is <models>/gguf; it holds the EXL3 checkpoint, the GGUFs and the transformers
+# directories. <models> is MODELS_DIR (shared with other tools), else $XDG_DATA_HOME/models, as
+# the transcriber resolves it; append /gguf – don't use MODELS_DIR as the store directly.
+STORE="${MODELS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/models}/gguf"
 DL_MAX_RETRIES="${DL_MAX_RETRIES:-20}"
 
 SELF_DIR=$(dirname "$(readlink -f "$0")")
@@ -40,13 +45,17 @@ SELF_DIR=$(dirname "$(readlink -f "$0")")
 . "$SELF_DIR/../../lib/registry.sh"
 
 CHECK_ONLY=0
-case "${1:-}" in
-  "")       ;;
-  --check)  CHECK_ONLY=1 ;;
-  # An unrecognised argument must not fall through to apply mode: `--dry-run` reading as
-  # "fetch everything" is 130 GiB over a metered link and a rename of anything short.
-  *)        echo "usage: $(basename "$0") [--check]" >&2; exit 2 ;;
-esac
+ONLY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check)  CHECK_ONLY=1 ;;
+    --only)   ONLY="${2:-}"; [ -n "$ONLY" ] || { echo "--only needs a prefix" >&2; exit 2; }; shift ;;
+    # An unrecognised argument must not fall through to apply mode: `--dry-run` reading as
+    # "fetch everything" is 130 GiB over a metered link and a rename of anything short.
+    *)        echo "usage: $(basename "$0") [--check] [--only PREFIX]" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 # ONLY THE APPLYING RUN CREATES THE STORE, for the reason `verify_sha` gives below: a mode
 # whose job is to say what the store looks like must not change what the store looks like.
@@ -175,6 +184,7 @@ for row in "${ROWS[@]}"; do
   # \x1f, never a tab: tab is an IFS *whitespace* character even when IFS is exactly a tab, so
   # consecutive tabs collapse and a row with an empty middle field reads back shifted by one.
   IFS="$REGISTRY_SEP" read -r state name repo path want sha always rev <<< "$row"
+  [ -n "$ONLY" ] && [ "${name#"$ONLY"}" = "$name" ] && continue
   declared+=("$name")
 
   if [ "$state" != "serving" ]; then
@@ -211,8 +221,10 @@ done
 
 # A file in the store that no row declares is not an error, but it is unaccounted-for disk on a
 # machine where the store is about 700 GiB. Naming it is how a row that was deleted instead of being
-# marked `archived` gets noticed.
-while IFS= read -r f; do
+# marked `archived` gets noticed. With --only every other file would read as undeclared, so the
+# scan is skipped.
+[ -n "$ONLY" ] && [ "${#declared[@]}" = 0 ] && { echo "[FAIL] no [[weights]] row starts with $ONLY" >&2; fail=1; }
+[ -n "$ONLY" ] || while IFS= read -r f; do
   found=0
   for d in "${declared[@]}"; do [ "$d" = "$f" ] && { found=1; break; }; done
   case "$f" in

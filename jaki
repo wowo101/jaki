@@ -194,13 +194,12 @@ EOF
 EOF
 }
 
-# The chat surface binds the address the machine stated (HATCH_SERVE_HOST), so that is the URL
-# that opens from any device that can reach it. HATCH_WEBUI_URL carries the hostname instead,
-# which resolves only where something like MagicDNS makes it.
+# HATCH_WEBUI_URL is the one address the chat surface keeps a sign-in from over plain HTTP: the
+# machine's address unless its toml names `webui_url`. Print it, so the user opens that one.
 webui_url() {
-  local h
-  h=$(grep -m1 '^HATCH_SERVE_HOST=' "$HOME/.config/hatch/env" 2>/dev/null | cut -d= -f2-)
-  if [ -n "$h" ]; then printf 'http://%s:3000' "$h"; else printf 'http://<your address>:3000'; fi
+  local u
+  u=$(grep -m1 '^HATCH_WEBUI_URL=' "$HOME/.config/hatch/env" 2>/dev/null | cut -d= -f2-)
+  printf '%s' "${u:-http://<your address>:3000}"
 }
 
 serve_url() {

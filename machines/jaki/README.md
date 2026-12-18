@@ -1,6 +1,6 @@
 # jaki
 
-**Status: current (2026-12-05).** Everything on this page is deployed and exercised on one
+**Status: current (2026-12-18).** Everything on this page is deployed and exercised on one
 machine; the chat model serves an EXL3 checkpoint on gufo 0.40.0. Nobody has yet reproduced the
 install from scratch on a second one.
 
@@ -121,8 +121,9 @@ jaki start     # the router and the chat surface
 
 `start` refuses while weights are missing, so a half-fetched store never serves. The chat
 surface takes 10 to 20 minutes on its first start, and its port stays closed until it is ready.
-Then open `http://<your address>:3000` and **create the first account, which becomes the
-admin.** Sign-up stays open for other people on your network; their accounts wait for an admin to
+Then open the chat address `jaki start` prints, `http://<your address>:3000` unless your toml
+names another, and **create the first account, which becomes the admin.** Use that exact address: over plain HTTP the chat surface keeps
+a sign-in only there, and another name for the same machine signs you out after 15 minutes. Sign-up stays open for other people on your network; their accounts wait for an admin to
 approve them. An approved user sees no model until an admin grants access to it: in Admin
 Settings, under Models, open `qfn` and make it public or give it to a group. That setting is
 kept in the chat surface's database and survives restarts.
@@ -232,6 +233,7 @@ file and run `systemctl --user restart open-webui`.
 | a different model, or different flags | `engine/models.toml`, then `engine/infra/model-serving/llama-swap.yaml` | `systemctl --user restart llama-swap` |
 | the German voice in the browser | `AUDIO_TTS_MODEL` to `speaches-ai/piper-de_DE-thorsten-medium` and `AUDIO_TTS_VOICE` to `de_DE-thorsten-medium` in `engine/infra/model-serving/open-webui.service` | `systemctl --user restart open-webui` |
 | the machine's address | `serve_url` in your machine's toml | `./hatch install`, then `jaki stop` and `jaki start` |
+| the chat surface's address, to a name such as `http://mybox:3000` | add `webui_url = "http://mybox:3000"` under `[endpoints]` in your machine's toml | `./hatch install`, then `systemctl --user restart open-webui` |
 | a newer small-model engine, router or image server | the row in `[[binaries]]` in `engine/models.toml` | `serving-binaries`, then `./hatch install` (the router config reads the binary's path from what install writes), then `systemctl --user restart llama-swap` |
 | a newer chat-model engine, once the extension supports it (the row's note) | `digest` and `version` of the row in `[[images]]` in `engine/models.toml` | `serving-binaries`, then `./hatch install` (the router config names the image by the digest install writes), then `systemctl --user restart llama-swap` |
 | another speech model | `[models.speech].model_ids` in `engine/models.toml` and the `aliases:` list of the `speech` entry in `llama-swap.yaml` | `speaches-models`, then restart `llama-swap` |
@@ -253,6 +255,7 @@ every edit.
 | the chat model never becomes ready | read its own log (below): `/dev/kfd` missing or not writable, or too little memory for its 81 GiB |
 | the microphone or read-aloud button fails | `jaki check`, then `curl $JAKI/running` for the `speech` entry |
 | the chat surface's port is closed for the first 20 minutes | first-start database build; this is normal |
+| the chat surface signs you out after about 15 minutes | it was opened at another address than the one `jaki start` prints; use that one, or set `webui_url` |
 | nothing runs after a reboot | `loginctl enable-linger $USER` was not set |
 | `speaches-models` exits with a permission error on its cache | the `speaches-hf-cache` volume is not owned by the container's user; `podman unshare chown -R 1000:1000 "$(podman volume inspect speaches-hf-cache --format '{{.Mountpoint}}')"`, then run it again |
 

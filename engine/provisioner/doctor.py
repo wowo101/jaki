@@ -66,7 +66,7 @@ class Check:
 _CONSUMED = {
     "verb": {"exec_name", "requires", "needs", "probe", "units", "files"},
     "app": {"requires", "needs", "bin", "units", "files", "probe"},
-    "plugin": {"plugin_id", "requires", "build", "outputs", "data"},
+    "plugin": {"plugin_id", "requires", "build", "outputs", "data", "agent_rule"},
 }
 _DECLARABLE = set().union(*_CONSUMED.values())
 _TOML_KEY = {"exec_name": "exec", "plugin_id": "id"}
@@ -343,7 +343,49 @@ def _deployed_problems(m, art: Path, bin_dir: Path, systemd_dir: Path, vaults: l
         if canonical_vault and m.plugin_id not in (enabled_ids(canonical_vault) or []):
             probs.append(f"not enabled in {canonical_vault / ENABLED_LIST} – run `hatch install` or "
                          f"turn it on in Obsidian; to keep it off, drop it from the machine toml")
+        if m.agent_rule:
+            for vault in vaults:
+                if m.plugin_id not in (enabled_ids(vault) or []):
+                    continue
+                blind = [agent for agent, loads in _AGENT_LOADS.items()
+                         if not any(m.agent_rule in _read(f) for f in loads(vault))]
+                if blind:
+                    verb = "loads" if len(blind) == 1 else "load"
+                    probs.append(f"{vault}: {' and '.join(blind)} {verb} no instruction file "
+                                 f"here or above that carries {m.agent_rule!r} – see the "
+                                 f"plugin's README")
     return probs, sound
+
+
+def _read(f: Path) -> str:
+    try:
+        return f.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _claude_code_files(vault: Path) -> list:
+    """`CLAUDE.md` in the cwd and each ancestor. Claude Code may read more – `AGENTS.md` where
+    a folder has no `CLAUDE.md`, `.claude/CLAUDE.md` at the project root – but neither is
+    confirmed from source, so the check does not count on them."""
+    return [f for d in (vault, *vault.parents) if (f := d / "CLAUDE.md").is_file()]
+
+
+# Pi reads one file per folder, the first of these that exists (core/resource-loader.js,
+# `loadContextFileFromDir`, Pi 1.10.0), from the cwd up to `/`.
+_PI_CANDIDATES = ("AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD")
+
+
+def _pi_files(vault: Path) -> list:
+    out = []
+    for d in (vault, *vault.parents):
+        f = next((d / n for n in _PI_CANDIDATES if (d / n).is_file()), None)
+        if f:
+            out.append(f)
+    return out
+
+
+_AGENT_LOADS = {"Claude Code": _claude_code_files, "Pi": _pi_files}
 
 
 def _probe_problems(m, art: Path) -> list:

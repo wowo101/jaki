@@ -388,6 +388,94 @@ class TestAppAndPluginChecks(unittest.TestCase):
         self.assertFalse(c.ok)
         self.assertIn("not enabled", c.detail)
 
+    def _ruled_plugin(self, r, enabled=True):
+        r.machine('plugins = ["pg"]\n')
+        art = r.artefact("pg", "plugin",
+                         'kind = "plugin"\nid = "pg"\noutputs = ["main.js"]\n'
+                         'agent_rule = "<!-- hatch:pg -->"\n', files=["main.js"])
+        r.link(r.vault / ".obsidian" / "plugins" / "pg", art)
+        (r.vault / ".obsidian" / "community-plugins.json").write_text(
+            '["pg"]' if enabled else '[]')
+
+    def test_agent_rule_missing_from_an_enabled_vault_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.vault / "CLAUDE.md").write_text("# Vault\nCommit as you go.\n")
+            c = r.check("pg")
+        self.assertFalse(c.ok)
+        self.assertIn("<!-- hatch:pg -->", c.detail)
+        self.assertIn(str(r.vault), c.detail)
+
+    def test_agent_rule_in_an_ancestor_claude_md_passes(self):
+        """The vault can sit inside a repo, as relational-protocols keeps its at src/content;
+        Claude Code and Pi both read instruction files from every ancestor of their cwd."""
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.home / "CLAUDE.md").write_text("<!-- hatch:pg -->\nLeave edits unstaged.\n")
+            c = r.check("pg")
+        self.assertTrue(c.ok, c.detail)
+
+    def test_agent_rule_shadowed_for_pi_by_an_agents_md_is_reported(self):
+        """Pi reads one file per folder and AGENTS.md comes before CLAUDE.md."""
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.home / "CLAUDE.md").write_text("<!-- hatch:pg -->\n")
+            (r.home / "AGENTS.md").write_text("# Agents\n")
+            c = r.check("pg")
+        self.assertFalse(c.ok)
+        self.assertIn("Pi", c.detail)
+        self.assertNotIn("Claude Code", c.detail)
+
+    def test_agent_rule_only_in_agents_md_is_reported_for_claude_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.home / "AGENTS.md").write_text("<!-- hatch:pg -->\n")
+            c = r.check("pg")
+        self.assertFalse(c.ok)
+        self.assertIn("Claude Code", c.detail)
+
+    def test_agent_rule_only_in_dot_claude_is_reported_for_pi(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.vault / ".claude").mkdir()
+            (r.vault / ".claude" / "CLAUDE.md").write_text("<!-- hatch:pg -->\n")
+            c = r.check("pg")
+        self.assertFalse(c.ok)
+        self.assertIn("Pi", c.detail)
+
+    def test_agent_rule_survives_a_file_that_is_not_utf8(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            self._ruled_plugin(r)
+            (r.vault / "CLAUDE.md").write_bytes(b"caf\xe9\n")       # read first: nearest folder
+            (r.home / "CLAUDE.md").write_text("<!-- hatch:pg -->\n")
+            c = r.check("pg")
+        self.assertTrue(c.ok, c.detail)
+
+    def test_agent_rule_is_not_asked_of_a_vault_with_the_plugin_off(self):
+        """Linked everywhere, enabled per vault: a vault where it is off has nothing to protect."""
+        with tempfile.TemporaryDirectory() as d:
+            r = _Repo(d)
+            extra = r.home / "other"
+            (extra / ".obsidian").mkdir(parents=True)
+            (extra / ".obsidian" / "community-plugins.json").write_text('[]')
+            r.machine('plugins = ["pg"]\n',
+                      endpoints='vault = "%s"\n' + f'extra_vaults = ["{extra}"]\n')
+            art = r.artefact("pg", "plugin",
+                             'kind = "plugin"\nid = "pg"\noutputs = ["main.js"]\n'
+                             'agent_rule = "<!-- hatch:pg -->"\n', files=["main.js"])
+            for v in (r.vault, extra):
+                r.link(v / ".obsidian" / "plugins" / "pg", art)
+            (r.vault / ".obsidian" / "community-plugins.json").write_text('["pg"]')
+            (r.vault / "CLAUDE.md").write_text("<!-- hatch:pg -->\n")
+            c = r.check("pg")
+        self.assertTrue(c.ok, c.detail)
+
 
 class TestDrift(unittest.TestCase):
     def test_orphan_path_symlink_into_the_repo_is_reported(self):

@@ -78,6 +78,7 @@ class ArtefactManifest:
     build: list = field(default_factory=list)   # plugin: list of argv lists, run without a shell
     outputs: list = field(default_factory=list) # plugin: build outputs that must exist
     data: dict = field(default_factory=dict)    # plugin: data.json template ({git_bin} etc.)
+    agent_rule: str = None                      # plugin: text an agents file over each enabled vault must carry (doctor)
     bin: list = field(default_factory=list)     # app: BinEntry, symlinked onto PATH
     units: list = field(default_factory=list)   # app: systemd user units to link (Linux-gated)
     files: list = field(default_factory=list)   # app: FileEntry, symlinked to an arbitrary path
@@ -148,6 +149,9 @@ def load_manifest(artefact_dir: Path) -> ArtefactManifest:
         raise ValueError(f"{path}: a verb manifest must declare `exec`")
     if kind == "plugin" and not d.get("id"):
         raise ValueError(f"{path}: a plugin manifest must declare `id`")
+    # An empty rule matches every file and a list crashes doctor; either way the check is gone.
+    if "agent_rule" in d and not (isinstance(d["agent_rule"], str) and d["agent_rule"]):
+        raise ValueError(f"{path}: `agent_rule` must be a non-empty string, got {d['agent_rule']!r}")
     return ArtefactManifest(
         name=artefact_dir.name,
         kind=kind,
@@ -158,6 +162,7 @@ def load_manifest(artefact_dir: Path) -> ArtefactManifest:
         build=d.get("build", []),
         outputs=d.get("outputs", []),
         data=d.get("data", {}),
+        agent_rule=d.get("agent_rule"),
         bin=_parse_bin(d.get("bin", []), path),
         units=d.get("units", []),
         files=_parse_files(d.get("files", []), path),

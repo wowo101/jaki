@@ -16,7 +16,7 @@ class T(unittest.TestCase):
         self.assertEqual(e["HATCH_SERVE_ADDR"], "10.0.0.5:9090")
         self.assertEqual(e["HATCH_SERVE_HOST"], "10.0.0.5")
         self.assertEqual(e["HATCH_SERVE_URL"], "http://10.0.0.5:9090/v1")
-        self.assertTrue(e["HATCH_WEBUI_URL"].endswith(":3000"))
+        self.assertEqual(e["HATCH_WEBUI_URL"], "http://10.0.0.5:3000")
         self.assertTrue(e["HATCH_HOME"])
 
     def test_the_old_key_name_still_resolves(self):
@@ -56,6 +56,34 @@ class T(unittest.TestCase):
             self.assertNotIn(k, e)
         self.assertEqual(e["HATCH_SERVE_URL"], "")
         self.assertEqual(e["OLLAMA_URL"], "")
+
+    def test_webui_url_defaults_to_the_serving_address(self):
+        """Open WebUI renews a plain-HTTP sign-in only when the browser's Origin equals
+        WEBUI_URL, and `jaki` tells the user to open the serving address. The two must agree."""
+        e = resolve(MachineConfig("engine", "", {}, {"serve_url": "http://10.0.0.5:9090/v1"}, {}), _plat()).env
+        self.assertEqual(e["HATCH_WEBUI_URL"], "http://10.0.0.5:3000")
+
+    def test_webui_url_can_be_named(self):
+        ep = {"serve_url": "http://10.0.0.5:9090/v1", "webui_url": "http://box:3000/"}
+        e = resolve(MachineConfig("engine", "", {}, ep, {}), _plat()).env
+        self.assertEqual(e["HATCH_WEBUI_URL"], "http://box:3000")
+
+    def test_webui_url_is_written_as_a_browser_writes_its_origin(self):
+        """Open WebUI compares the Origin string exactly: lowercase host, no default port."""
+        for given, want in (("http://Strix-Halo:3000", "http://strix-halo:3000"),
+                            ("https://box.example.ts.net:443/", "https://box.example.ts.net"),
+                            ("http://box:80", "http://box"),
+                            ("http://[FD7A::1]:3000", "http://[fd7a::1]:3000")):
+            ep = {"serve_url": "http://10.0.0.5:9090/v1", "webui_url": given}
+            e = resolve(MachineConfig("engine", "", {}, ep, {}), _plat()).env
+            self.assertEqual(e["HATCH_WEBUI_URL"], want, given)
+
+    def test_an_unparseable_webui_url_is_refused(self):
+        for bad in ("box:3000", "nonsense", "ftp://box:3000", "http://u:p@box:3000",
+                    "http://box:abc", "http://box:99999", "http://box:3000/chat"):
+            ep = {"serve_url": "http://10.0.0.5:9090/v1", "webui_url": bad}
+            with self.assertRaises(ValueError, msg=bad):
+                resolve(MachineConfig("engine", "", {}, ep, {}), _plat())
 
     def test_an_unparseable_address_is_refused(self):
         """A serve_url without a scheme has no host, and used to fall through to the same

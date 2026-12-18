@@ -8,7 +8,11 @@ no list of its own.
 ```
 download-candidates            fetch every `serving` file that is missing
 download-candidates --check    compare the store with the manifest and download nothing
+download-candidates --only P   either form, limited to files whose name starts with P
 ```
+
+`--only` skips the scan for undeclared files and fails if no row matches. A machine outside the
+boot service fetches one model's rows this way, as `setup-transcribe2.sh` does on the laptop.
 
 `hatch install` puts `download-candidates.sh` on PATH without its extension, and
 `download-candidates.service` runs the first form at every boot.

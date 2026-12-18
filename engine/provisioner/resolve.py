@@ -6,7 +6,6 @@ branch on the operating system again. Secrets are NOT included — they stay in
 `.env`, which the verbs source alongside the emitted resolved.env.
 """
 import shutil
-import socket
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -35,7 +34,7 @@ def _first_existing(candidates):
 WEBUI_PORT = 3000
 
 
-def _serving(serve_url: str) -> dict:
+def _serving(serve_url: str, webui_url: str = "") -> dict:
     """The serving address, in the three shapes the units and the router config need.
 
     ALL THREE ARE DERIVED FROM ONE VALUE, `[endpoints].serve_url`, so a machine states its
@@ -67,10 +66,38 @@ def _serving(serve_url: str) -> dict:
         # What Open WebUI binds under --network=host. The same host, because Open WebUI and
         # the router are the same machine seen from the same tailnet.
         "HATCH_SERVE_HOST": u.hostname,
-        # What the browser is told to call itself. MagicDNS name, so a bookmark survives the
-        # tailnet address changing.
-        "HATCH_WEBUI_URL": f"http://{socket.gethostname()}:{WEBUI_PORT}",
+        # Open WebUI's WEBUI_URL: the address the browser must use. Over plain HTTP, browsers
+        # send no Sec-Fetch-Site header, so Open WebUI (0.14.2) renews a sign-in only when the
+        # page's Origin equals this URL; any other address signs the user out when the
+        # 15-minute access token runs out. The default is the address `jaki` prints;
+        # `[endpoints].webui_url` names another, such as a MagicDNS name. Pages served over
+        # HTTPS pass on Sec-Fetch-Site whatever this says.
+        "HATCH_WEBUI_URL": _webui_url(webui_url) if webui_url
+                           else _origin("http", u.hostname, WEBUI_PORT),
     }
+
+
+def _webui_url(webui_url: str) -> str:
+    """`[endpoints].webui_url`, rewritten as a browser writes its Origin: lowercase host, IPv6
+    in brackets, no default port, no path. Open WebUI compares the two strings exactly, so any
+    other spelling of the same address would never match."""
+    u = urlparse(webui_url.strip())
+    try:
+        port = u.port
+    except ValueError:
+        port = -1
+    if (u.scheme not in ("http", "https") or not u.hostname or port == -1
+            or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment):
+        raise ValueError(
+            f"[endpoints].webui_url is {webui_url!r}; it needs the form http://<name>:{WEBUI_PORT}"
+            f" or https://<name>")
+    return _origin(u.scheme, u.hostname, port)
+
+
+def _origin(scheme: str, host: str, port) -> str:
+    host = f"[{host}]" if ":" in host else host
+    default = {"http": 80, "https": 443}[scheme]
+    return f"{scheme}://{host}" if port in (None, default) else f"{scheme}://{host}:{port}"
 
 
 def _registry_env() -> dict:
@@ -147,7 +174,7 @@ def resolve(config: MachineConfig, plat: PlatformInfo) -> Resolved:
         # when it is unset, which is the failure this replaced a silent wrong path with.
         "HATCH_HOME": str(Path.home()),
     }
-    env.update(_serving(serve_url))
+    env.update(_serving(serve_url, ep.get("webui_url", "")))
     env.update(_registry_env())
     # A machine that deploys the serving tier and states no address would install two units
     # that start, bind the wrong thing and report `active`. Nothing downstream can catch that:

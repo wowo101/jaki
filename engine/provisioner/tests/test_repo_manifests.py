@@ -27,6 +27,13 @@ class TestRepoManifests(unittest.TestCase):
         found = list(_manifests())
         self.assertTrue(found, "no provision.toml found — the glob is wrong")
 
+    @unittest.skipUnless((ROOT / "engine" / "plugins" / "drafting-diff").is_dir(),
+                         "the plugin is not in this tree (the jaki export carries no plugins)")
+    def test_drafting_diff_declares_its_agent_rule(self):
+        """Without it, doctor stops asking each vault for the rule against agents committing."""
+        m = load_manifest(ROOT / "engine" / "plugins" / "drafting-diff")
+        self.assertTrue(m.agent_rule)
+
     def test_every_deployed_executable_has_its_exec_bit(self):
         """A symlink inherits the target's mode, so the repo's bit is the deploy's."""
         bad = []

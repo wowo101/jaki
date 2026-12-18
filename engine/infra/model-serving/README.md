@@ -1,6 +1,6 @@
 # Running jaki day to day
 
-**Status: current (2026-12-05).** Deployed on the reference machine. Installing from nothing is
+**Status: current (2026-12-18).** Deployed on the reference machine. Installing from nothing is
 [`machines/jaki/README.md`](../../../machines/jaki/README.md); writing a client is
 [`clients.md`](../../../machines/jaki/clients.md) beside it. This page is for operating the
 server once it runs.
@@ -78,7 +78,8 @@ the model it gets. speaches' own alias `whisper-1` does not route, because it re
 whisper model this machine does not hold. `tts-1` and `tts-1-hd` do route: speaches maps them to
 Kokoro, and `tts-1` is what Open WebUI's read-aloud sends by default.
 
-**The chat surface** is at `http://<address>:3000`. It has one model in its picker, a microphone
+**The chat surface** is at `WEBUI_URL`, `http://<address>:3000` unless the machine names another
+(on the reference machine, `http://strix-halo:3000`). It has one model in its picker, a microphone
 button that transcribes German or English, a read-aloud button with an English voice, and file
 uploads that go into the context whole. Its history is in the `open-webui` podman volume.
 
@@ -209,7 +210,7 @@ that a change made in Admin Settings applies at once and is gone at the next res
 is written only to memory. The unit is the only place a change lasts: edit it, then run
 `systemctl --user restart open-webui`.
 
-The unit sets four things a fresh Open WebUI gets wrong:
+The unit sets five things a fresh Open WebUI gets wrong:
 
 - **Audio.** Both engines are OpenAI-compatible against `HATCH_SERVE_URL`: speech in is
   `deepdml/faster-whisper-large-v3-turbo-ct2`, speech out `speaches-ai/Kokoro-82M-v1.0-ONNX`
@@ -221,23 +222,32 @@ The unit sets four things a fresh Open WebUI gets wrong:
   editing those two lines.
 - **Titles and tags come from the small model.** `OPENAI_API_CONFIGS` lists `qfn` and
   `qwen3.5-4b` as the connection's models, which replaces Open WebUI's request to `/v1/models`,
-  and `TASK_MODEL_EXTERNAL=qwen3.5-4b` names the small model for those tasks. Open WebUI uses a
+  and `SYSTEM_MODEL_EXTERNAL=qwen3.5-4b` names the small model for those tasks. Open WebUI uses a
   task model only when it knows it, and otherwise falls back to the chat model in silence. A
   model with no entry in Open WebUI's database is shown to admins only, so users never see the
   small model in their picker. Follow-up suggestions are off
   (`ENABLE_FOLLOW_UP_GENERATION=False`): each was one more chat-model request per answer.
 - **Uploaded files go into the context whole.** `BYPASS_EMBEDDING_AND_RETRIEVAL=True` and
-  `RAG_FULL_CONTEXT=True` stop Open WebUI splitting a file, embedding the pieces and passing the
+  `RETRIEVAL_FULL_CONTEXT=True` stop Open WebUI splitting a file, embedding the pieces and passing the
   model only the few that match. `DEFAULT_MODEL_METADATA` turns on *Preload files* for every
   model; without it, a chat with native tool calling, which is every browser chat by default,
   gives the model only a list of attachments, and the model reads each through a tool, 10k characters a call. A model's own
   *Preload files* setting in the model editor overrides the default. With the whole file in the
   context, the limit is the context window: 196k tokens on the chat model, 16k on the small
-  model. A larger document is cut off without an error.
+  model. A larger document is cut off without an error. The old binary `.doc` and `.ppt`
+  formats are refused with a message asking for `.docx` or `.pptx`; the image has no converter
+  for them.
 - **Sign-ins survive a restart.** `WEBUI_SECRET_KEY_FILE` puts the generated signing key in the
   volume. Open WebUI's default path is inside the container, which `--rm` discards, so each
   restart would make a new key and sign everyone out. Two-factor secrets are encrypted with the
   same key, so the key file belongs in every backup of the database.
+
+- **Sign-ins last only at one plain-HTTP address.** Open WebUI renews a browser's sign-in every
+  15 minutes and refuses the renewal from any address but `WEBUI_URL`, because over plain HTTP
+  browsers do not tell it the request came from its own page. Opened under another name or by
+  IP, the page signs you out after 15 minutes. `WEBUI_URL` is `http://<serve_url's host>:3000`
+  unless the machine's toml names `[endpoints].webui_url`; `jaki` prints whichever it is. Over
+  HTTPS any address works.
 
 Check uploads and sign-in after updating the image; the variable names are upstream's and can
 change.
@@ -428,8 +438,8 @@ given moment, run it by hand with a command that does nothing, on the GPU machin
 ## Optional: TLS and a hostname
 
 On a Tailscale address, `tailscale serve --bg --https=443 http://<address>:3000` publishes Open
-WebUI as `https://<hostname>.<tailnet>.ts.net` with a real certificate. Open WebUI binds the
-machine's address, as the router does, so proxy that address and never `127.0.0.1:3000`, which
-answers 502 with no obvious cause. HTTPS serving has to be enabled once for the tailnet in the
+WebUI as `https://<hostname>.<tailnet>.ts.net` with a real certificate. A sign-in there lasts,
+whatever `WEBUI_URL` names. Open WebUI binds the machine's address, as the router does, so proxy
+that address and never `127.0.0.1:3000`, which answers 502 with no obvious cause. HTTPS serving has to be enabled once for the tailnet in the
 Tailscale admin console. Nothing like it sits in front of `:9090`; the router binds the address
 itself.
